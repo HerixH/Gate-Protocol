@@ -13,6 +13,7 @@ import { Scanner } from '@/components/Scanner';
 import { ConnectStellarButton } from '@/components/ConnectStellarButton';
 import { ConnectWalletButton } from '@/components/ConnectWalletButton';
 import { CreateEventWizard } from '@/components/CreateEventWizard';
+import { StepayPayButton } from '@/components/StepayPayButton';
 import { EventLocationMapLazy } from '@/components/EventLocationMapLazy';
 import { StellarPayPanel } from '@/components/StellarPayPanel';
 import { EventLocationField } from '@/components/EventLocationField';
@@ -27,6 +28,7 @@ import {
 } from '@/lib/event-organizer';
 import {
   eventAcceptsMobileMoney,
+  eventAcceptsStepay,
   eventAcceptsStellar,
   eventAcceptsUsdc,
   formatEventTicketSummary,
@@ -132,7 +134,7 @@ interface Event {
   ticketAcceptMobileMoney?: boolean;
   /** Paid flow: accept Stellar USDC (opt-in). */
   ticketAcceptStellar?: boolean;
-  /** @deprecated Stepay checkout hidden for now. */
+  /** Paid flow: accept Pay with Stepay (opt-in). */
   ticketAcceptStepay?: boolean;
 }
 
@@ -1141,7 +1143,7 @@ function HomeContent() {
         ticketAcceptUsdc: form.ticketAcceptUsdc,
         ticketAcceptMobileMoney: false,
         ticketAcceptStellar: form.ticketAcceptStellar === true,
-        ticketAcceptStepay: false,
+        ticketAcceptStepay: form.ticketAcceptStepay === true,
       });
       if (!pv.ok) {
         setCreateError(pv.error);
@@ -1151,7 +1153,7 @@ function HomeContent() {
       payload.ticketAcceptUsdc = form.ticketAcceptUsdc;
       payload.ticketAcceptMobileMoney = false;
       payload.ticketAcceptStellar = form.ticketAcceptStellar === true;
-      payload.ticketAcceptStepay = false;
+      payload.ticketAcceptStepay = form.ticketAcceptStepay === true;
       if (address) {
         payload.organizer = address;
       } else {
@@ -1225,7 +1227,7 @@ function HomeContent() {
       ticketAcceptUsdc: ev.ticketAcceptUsdc !== false,
       ticketAcceptMobileMoney: false,
       ticketAcceptStellar: ev.ticketAcceptStellar === true,
-      ticketAcceptStepay: false,
+      ticketAcceptStepay: ev.ticketAcceptStepay === true,
       bannerUrl: ev.bannerUrl || '',
     });
     setShowManageEvent(true);
@@ -1270,7 +1272,7 @@ function HomeContent() {
         ticketAcceptUsdc: manageForm.ticketAcceptUsdc,
         ticketAcceptMobileMoney: false,
         ticketAcceptStellar: manageForm.ticketAcceptStellar,
-        ticketAcceptStepay: false,
+        ticketAcceptStepay: manageForm.ticketAcceptStepay,
       });
       if (!payCheck.ok) {
         setManageError(payCheck.error);
@@ -1293,7 +1295,7 @@ function HomeContent() {
         ticketAcceptUsdc: manageForm.ticketAcceptUsdc,
         ticketAcceptMobileMoney: false,
         ticketAcceptStellar: manageForm.ticketAcceptStellar,
-        ticketAcceptStepay: false,
+        ticketAcceptStepay: manageForm.ticketAcceptStepay,
         bannerUrl: manageForm.bannerUrl.trim() || null,
       };
 
@@ -2178,13 +2180,22 @@ function HomeContent() {
     }
     const price = selectedEvent.ticketPriceUsdc ?? 0;
     const useStellar = price > 0 && eventAcceptsStellar(selectedEvent);
+    const useStepay = price > 0 && eventAcceptsStepay(selectedEvent) && stepayEnabled;
 
-    if (price > 0 && !useStellar) {
+    if (price > 0 && !useStellar && !useStepay) {
       showWalletToast('No payment method is enabled for this ticket. Contact the organizer.');
       return;
     }
+    if (useStepay && !useStellar) {
+      showWalletToast('Use Pay with Stepay to complete payment.');
+      return;
+    }
     if (useStellar && !stellarPayTxHash.trim()) {
-      showWalletToast('Pay with Freighter (Stellar) first, then register.');
+      showWalletToast(
+        useStepay
+          ? 'Pay with Freighter (Stellar) first, then register — or use Stepay below.'
+          : 'Pay with Freighter (Stellar) first, then register.'
+      );
       return;
     }
     if (useStellar && !stellar) {
@@ -2270,12 +2281,24 @@ function HomeContent() {
     }
     const price = selectedEvent.ticketPriceUsdc ?? 0;
     if (price > 0) {
-      if (!eventAcceptsStellar(selectedEvent)) {
-        showWalletToast('This event has no Stellar checkout enabled. Ask the host to turn on Stellar.');
+      const stellarOk = eventAcceptsStellar(selectedEvent);
+      const stepayOk = eventAcceptsStepay(selectedEvent) && stepayEnabled;
+      if (stepayOk && !stellarOk) {
+        showWalletToast('Use Pay with Stepay below to complete payment in-app.');
         return;
       }
-      if (!stellarPayTxHash.trim()) {
-        showWalletToast('Pay with Freighter (Stellar) below, then tap Register.');
+      if (!stellarOk && !stepayOk) {
+        showWalletToast(
+          'This event has no email payment rail enabled. Ask the host to turn on Stellar or Stepay.'
+        );
+        return;
+      }
+      if (stellarOk && !stellarPayTxHash.trim()) {
+        showWalletToast(
+          stepayOk
+            ? 'Pay with Freighter (Stellar) below, then tap Register — or use Stepay.'
+            : 'Pay with Freighter (Stellar) below, then tap Register.'
+        );
         return;
       }
     }
@@ -3092,7 +3115,6 @@ function HomeContent() {
                               setManageForm((f) => ({
                                 ...f,
                                 ticketAcceptStellar: e.target.checked,
-                                ticketAcceptStepay: false,
                                 ticketAcceptMobileMoney: false,
                               }))
                             }
@@ -3100,6 +3122,23 @@ function HomeContent() {
                           />
                           <span className="text-[10px] text-white/70">
                             Accept <strong className="text-violet-300">Stellar</strong> (USDC / Freighter)
+                          </span>
+                        </label>
+                        <label className="flex items-start gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={manageForm.ticketAcceptStepay}
+                            onChange={(e) =>
+                              setManageForm((f) => ({
+                                ...f,
+                                ticketAcceptStepay: e.target.checked,
+                                ticketAcceptMobileMoney: false,
+                              }))
+                            }
+                            className="mt-0.5 accent-emerald-400"
+                          />
+                          <span className="text-[10px] text-white/70">
+                            Accept <strong className="text-emerald-300">Stepay</strong>
                           </span>
                         </label>
                       </div>
@@ -3278,15 +3317,21 @@ function HomeContent() {
                         : null}
                     </p>
                     <ul className="text-[9px] text-white/65 space-y-1 list-none font-mono leading-snug">
-                      {eventAcceptsStellar(selectedEvent) ? (
+                      {eventAcceptsStellar(selectedEvent) && (
                         <li>
                           <span className="text-violet-300/90 font-bold">Stellar</span>: USDC via Freighter.
                         </li>
-                      ) : (
-                        <li className="text-amber-400/80">
-                          Check with the host — Stellar checkout is not enabled for this ticket.
+                      )}
+                      {eventAcceptsStepay(selectedEvent) && (
+                        <li>
+                          <span className="text-emerald-300/90 font-bold">Stepay</span>: in-app checkout via stepay.pro.
                         </li>
                       )}
+                      {!eventAcceptsStellar(selectedEvent) && !eventAcceptsStepay(selectedEvent) ? (
+                        <li className="text-amber-400/80">
+                          Check with the host — no payment rail is listed for this ticket.
+                        </li>
+                      ) : null}
                     </ul>
                   </div>
                 )}
@@ -3410,6 +3455,24 @@ function HomeContent() {
                               onPaid={(txHash) => {
                                 setStellarPayTxHash(txHash);
                                 showWalletToast('Stellar payment confirmed — tap Register.');
+                              }}
+                            />
+                          ) : null}
+                          {(selectedEvent.ticketPriceUsdc ?? 0) > 0 &&
+                          eventAcceptsStepay(selectedEvent) &&
+                          stepayEnabled ? (
+                            <StepayPayButton
+                              eventId={selectedEvent.id}
+                              email={normalSignupEmail}
+                              name={normalSignupName}
+                              amountUsdc={selectedEvent.ticketPriceUsdc!}
+                              disabled={registering || !!ticketClaim?.sending}
+                              onAlreadyRegistered={(info) => {
+                                void startTicketClaim({
+                                  eventId: selectedEvent.id,
+                                  email: info.email ?? normalSignupEmail,
+                                  name: info.name ?? normalSignupName ?? null,
+                                });
                               }}
                             />
                           ) : null}
@@ -3583,6 +3646,13 @@ function HomeContent() {
                                 This ticket costs {selectedEvent.ticketPriceUsdc} USDC on Stellar.
                               </span>
                             ) : null}
+                            {(selectedEvent.ticketPriceUsdc ?? 0) > 0 &&
+                            eventAcceptsStepay(selectedEvent) &&
+                            stepayEnabled ? (
+                              <span className="block mt-2 text-emerald-300/90">
+                                Or pay in-app with Stepay after entering your details.
+                              </span>
+                            ) : null}
                           </p>
                           <div className="space-y-2">
                             <label className="text-[8px] tracking-[0.2em] uppercase text-white/40 block">
@@ -3619,19 +3689,42 @@ function HomeContent() {
                               }}
                             />
                           ) : null}
-                          <button
-                            type="submit"
-                            disabled={registering}
-                            className="w-full py-4 bg-white text-black hover:bg-neutral-200 transition-all group flex items-center justify-center gap-3 disabled:opacity-50"
-                          >
-                            <span className="tracking-[0.2em] uppercase text-sm font-bold">
-                              {registering
-                                ? 'Processing...'
-                                : (selectedEvent.ticketPriceUsdc ?? 0) > 0
-                                  ? 'Register (after Stellar pay)'
-                                  : 'Register for Event'}
-                            </span>
-                          </button>
+                          {(selectedEvent.ticketPriceUsdc ?? 0) > 0 &&
+                          eventAcceptsStepay(selectedEvent) &&
+                          stepayEnabled ? (
+                            <StepayPayButton
+                              eventId={selectedEvent.id}
+                              email={blockchainSignupEmail}
+                              name={blockchainSignupName}
+                              wallet={address || stellarAddress || readStellarAddress() || null}
+                              amountUsdc={selectedEvent.ticketPriceUsdc!}
+                              disabled={registering}
+                              onAlreadyRegistered={(info) => {
+                                void resumeExistingRegistration({
+                                  eventId: selectedEvent.id,
+                                  email: info.email ?? blockchainSignupEmail,
+                                  name: info.name ?? blockchainSignupName,
+                                  wallet: info.wallet ?? address,
+                                });
+                              }}
+                            />
+                          ) : null}
+                          {(selectedEvent.ticketPriceUsdc ?? 0) <= 0 ||
+                          eventAcceptsStellar(selectedEvent) ? (
+                            <button
+                              type="submit"
+                              disabled={registering}
+                              className="w-full py-4 bg-white text-black hover:bg-neutral-200 transition-all group flex items-center justify-center gap-3 disabled:opacity-50"
+                            >
+                              <span className="tracking-[0.2em] uppercase text-sm font-bold">
+                                {registering
+                                  ? 'Processing...'
+                                  : (selectedEvent.ticketPriceUsdc ?? 0) > 0
+                                    ? 'Register (after Stellar pay)'
+                                    : 'Register for Event'}
+                              </span>
+                            </button>
+                          ) : null}
                         </form>
                       )
                     ) : isPast(selectedEvent.date, selectedEvent.endDate) ? (
