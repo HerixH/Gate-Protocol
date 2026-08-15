@@ -107,7 +107,7 @@ export function validateCreateEventForm(
             ticketAcceptUsdc: form.ticketAcceptUsdc,
             ticketAcceptMobileMoney: false,
             ticketAcceptStellar: form.ticketAcceptStellar,
-            ticketAcceptStepay: false,
+            ticketAcceptStepay: form.ticketAcceptStepay,
         });
         if (!pv.ok) return { ok: false, error: pv.error };
     }

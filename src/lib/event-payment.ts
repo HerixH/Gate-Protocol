@@ -1,6 +1,6 @@
 /**
  * Ticket payment rules shared by API and UI. No Node/fs — safe for client bundles.
- * Rails: Stellar USDC only for now (Stepay + mobile money + Base checkout hidden).
+ * Rails: Stellar USDC and Stepay (Base crypto optional for legacy; mobile money removed).
  */
 
 export type TicketPaymentFields = {
@@ -9,9 +9,9 @@ export type TicketPaymentFields = {
     ticketAcceptUsdc?: boolean;
     /** @deprecated Mobile money removed — ignored. */
     ticketAcceptMobileMoney?: boolean;
-    /** USDC on Stellar (Horizon-verified). */
+    /** USDC on Stellar (Horizon-verified). Opt-in; default off for existing events. */
     ticketAcceptStellar?: boolean;
-    /** @deprecated Stepay checkout hidden for now — ignored. */
+    /** Pay with Stepay checkout. Opt-in. */
     ticketAcceptStepay?: boolean;
 };
 
@@ -19,7 +19,7 @@ export function eventAcceptsUsdc(ev: Pick<TicketPaymentFields, 'ticketAcceptUsdc
     return ev.ticketAcceptUsdc !== false;
 }
 
-/** Always false — mobile money rail removed. */
+/** Always false — mobile money rail removed; use Stellar / Stepay. */
 export function eventAcceptsMobileMoney(
     _ev: Pick<TicketPaymentFields, 'ticketAcceptMobileMoney'>
 ): boolean {
@@ -30,9 +30,8 @@ export function eventAcceptsStellar(ev: Pick<TicketPaymentFields, 'ticketAcceptS
     return ev.ticketAcceptStellar === true;
 }
 
-/** Always false — Stepay checkout hidden for now; Stellar only. */
-export function eventAcceptsStepay(_ev: Pick<TicketPaymentFields, 'ticketAcceptStepay'>): boolean {
-    return false;
+export function eventAcceptsStepay(ev: Pick<TicketPaymentFields, 'ticketAcceptStepay'>): boolean {
+    return ev.ticketAcceptStepay === true;
 }
 
 export function validateEventPaymentConfig(
@@ -44,10 +43,11 @@ export function validateEventPaymentConfig(
     if (!(Number.isFinite(price) && price > 0)) return { ok: true };
 
     const stellarOk = event.ticketAcceptStellar === true;
-    if (!stellarOk) {
+    const stepayOk = event.ticketAcceptStepay === true;
+    if (!stellarOk && !stepayOk) {
         return {
             ok: false,
-            error: 'Paid events must enable Stellar checkout (USDC on Stellar).',
+            error: 'Paid events must enable Stellar and/or Stepay checkout.',
         };
     }
     return { ok: true };
@@ -69,6 +69,7 @@ export function formatEventTicketSummary(
     if (!(Number.isFinite(price) && price > 0)) return 'Free';
     const rails: string[] = [];
     if (eventAcceptsStellar(ev)) rails.push('Stellar');
+    if (eventAcceptsStepay(ev)) rails.push('Stepay');
     return rails.length ? `Ticket ${price} · ${rails.join(' · ')}` : `Ticket ${price}`;
 }
 
@@ -84,7 +85,7 @@ export function isPendingMobileRegistration(status?: string | null): boolean {
 export function registrationPaymentLabel(status?: string | null): string {
     const st = (status ?? '').trim().toLowerCase();
     if (st === 'paid_crypto') return 'Crypto (Base)';
-    if (st === 'paid_stellar') return 'Crypto (Stellar)';
+    if (st === 'paid_stellar') return 'Crypto (Stellar / Stepay)';
     if (st === 'paid_mobile') return 'Legacy payment';
     if (st === 'pending_mobile') return 'Legacy payment (unpaid)';
     if (st === 'rejected_mobile') return 'Legacy payment (rejected)';
