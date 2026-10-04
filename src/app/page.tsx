@@ -17,6 +17,7 @@ import { StepayPayButton } from '@/components/StepayPayButton';
 import { EventLocationMapLazy } from '@/components/EventLocationMapLazy';
 import { StellarPayPanel } from '@/components/StellarPayPanel';
 import { EventLocationField } from '@/components/EventLocationField';
+import { DatetimePickerField } from '@/components/DatetimePickerField';
 import { EventsNearMe } from '@/components/EventsNearMe';
 import { connectFreighter } from '@/lib/stellar-freighter-pay';
 import { readStellarAddress } from '@/lib/stellar-session';
@@ -3052,21 +3053,17 @@ function HomeContent() {
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1">
                       <label className="text-[9px] uppercase tracking-widest text-white/35 font-bold">Start</label>
-                      <input
-                        type="datetime-local"
-                        value={manageForm.date}
-                        onChange={(e) => setManageForm((f) => ({ ...f, date: e.target.value }))}
+                      <DatetimePickerField
                         required
-                        className="w-full bg-white/[0.04] border border-white/10 px-2 py-2 text-white text-[11px] [color-scheme:dark]"
+                        value={manageForm.date}
+                        onChange={(date) => setManageForm((f) => ({ ...f, date }))}
                       />
                     </div>
                     <div className="space-y-1">
                       <label className="text-[9px] uppercase tracking-widest text-white/35 font-bold">End (optional)</label>
-                      <input
-                        type="datetime-local"
+                      <DatetimePickerField
                         value={manageForm.endDate}
-                        onChange={(e) => setManageForm((f) => ({ ...f, endDate: e.target.value }))}
-                        className="w-full bg-white/[0.04] border border-white/10 px-2 py-2 text-white text-[11px] [color-scheme:dark]"
+                        onChange={(endDate) => setManageForm((f) => ({ ...f, endDate }))}
                       />
                     </div>
                   </div>

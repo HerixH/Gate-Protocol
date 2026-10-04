@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { EventLocationField } from '@/components/EventLocationField';
+import { DatetimePickerField } from '@/components/DatetimePickerField';
 import { formatEventTicketSummary } from '@/lib/event-payment';
 
 export type CreateEventFormState = {
@@ -567,24 +568,21 @@ export function CreateEventWizard({
                                         <label className="text-[9px] tracking-[0.3em] uppercase text-white/40 font-bold block">
                                             Start *
                                         </label>
-                                        <input
-                                            type="datetime-local"
+                                        <DatetimePickerField
+                                            required
                                             min={minStartDatetimeLocal}
                                             value={form.date}
-                                            onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
-                                            className={`${inputCls} [color-scheme:dark]`}
+                                            onChange={(date) => setForm((f) => ({ ...f, date }))}
                                         />
                                     </div>
                                     <div className="space-y-2">
                                         <label className="text-[9px] tracking-[0.3em] uppercase text-white/40 font-bold block">
                                             End
                                         </label>
-                                        <input
-                                            type="datetime-local"
+                                        <DatetimePickerField
                                             min={form.date || minStartDatetimeLocal}
                                             value={form.endDate}
-                                            onChange={(e) => setForm((f) => ({ ...f, endDate: e.target.value }))}
-                                            className={`${inputCls} [color-scheme:dark]`}
+                                            onChange={(endDate) => setForm((f) => ({ ...f, endDate }))}
                                         />
                                     </div>
                                 </div>

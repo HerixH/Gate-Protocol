@@ -8,6 +8,7 @@ import { isEventOrganizer, organizerAuthParamsForEvent } from '@/lib/event-organ
 import type { OrganizerEvent } from '@/lib/organizer-event';
 import { toDatetimeLocalValue } from '@/lib/organizer-event';
 import { EventLocationField } from '@/components/EventLocationField';
+import { DatetimePickerField } from '@/components/DatetimePickerField';
 
 export type ManageFormState = {
     name: string;
@@ -261,20 +262,18 @@ export function OrganizerManageModal({
                                 </Field>
                                 <div className="grid grid-cols-2 gap-3">
                                     <Field label="Start">
-                                        <input
-                                            type="datetime-local"
-                                            value={form.date}
-                                            onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
+                                        <DatetimePickerField
                                             required
-                                            className={`${inputCls} text-[11px] [color-scheme:dark]`}
+                                            value={form.date}
+                                            onChange={(date) => setForm((f) => ({ ...f, date }))}
+                                            className="text-[11px]"
                                         />
                                     </Field>
                                     <Field label="End">
-                                        <input
-                                            type="datetime-local"
+                                        <DatetimePickerField
                                             value={form.endDate}
-                                            onChange={(e) => setForm((f) => ({ ...f, endDate: e.target.value }))}
-                                            className={`${inputCls} text-[11px] [color-scheme:dark]`}
+                                            onChange={(endDate) => setForm((f) => ({ ...f, endDate }))}
+                                            className="text-[11px]"
                                         />
                                     </Field>
                                 </div>
