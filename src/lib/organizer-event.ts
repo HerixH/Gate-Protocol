@@ -16,6 +16,8 @@ export type OrganizerEvent = {
     paidRegistrationCount?: number;
     unpaidRegistrationCount?: number;
     bannerUrl?: string;
+    isVip?: boolean;
+    vipTokenAddress?: string;
     isBlockchain?: boolean;
     ticketPriceUsdc?: number;
     mobileMoneyInstructions?: string;
