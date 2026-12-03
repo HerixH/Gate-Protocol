@@ -2,6 +2,7 @@
 
 export const STELLAR_SESSION_KEY = 'gatefy-stellar-address';
 export const STELLAR_SESSION_MODE_KEY = 'gatefy-stellar-mode';
+export const STELLAR_SESSION_EVENT = 'gatefy-stellar-session';
 
 export type StellarConnectMode = 'extension' | 'walletconnect';
 
@@ -47,6 +48,7 @@ export function writeStellarAddress(
     } catch {
         /* ignore */
     }
+    window.dispatchEvent(new CustomEvent(STELLAR_SESSION_EVENT, { detail: addr }));
 }
 
 export function clearStellarAddress(): void {
@@ -63,4 +65,5 @@ export function clearStellarAddress(): void {
     } catch {
         /* ignore */
     }
+    window.dispatchEvent(new CustomEvent(STELLAR_SESSION_EVENT, { detail: null }));
 }

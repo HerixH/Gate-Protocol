@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { attendanceMintChain, mintWantsBase, mintWantsSoroban } from '@/lib/attendance-mint';
+import { stellarNetwork, stellarTreasury } from '@/lib/stellar-payment';
 import { stepayConfigured } from '@/lib/stepay';
 import { isSupabaseConfigured } from '@/lib/supabase';
 
@@ -15,6 +16,8 @@ export async function GET() {
             mintSoroban: mintWantsSoroban(mintChain),
             mintBase: mintWantsBase(mintChain),
             stepayEnabled: stepayConfigured(),
+            stellarNetwork: stellarNetwork(),
+            stellarTreasury: stellarTreasury(),
         },
         { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } }
     );

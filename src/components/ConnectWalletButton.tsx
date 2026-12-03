@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { connectFreighter, disconnectFreighter, freighterAvailable } from '@/lib/stellar-freighter-pay';
-import { readStellarAddress } from '@/lib/stellar-session';
+import { readStellarAddress, STELLAR_SESSION_EVENT } from '@/lib/stellar-session';
 import { isLikelyMobileDevice } from '@/lib/stellar-walletconnect';
 
 function shortAddr(addr: string) {
@@ -31,10 +31,17 @@ export function ConnectWalletButton({
     const [mobileHint, setMobileHint] = useState(false);
 
     useEffect(() => {
-        setStellar(readStellarAddress());
+        const sync = () => setStellar(readStellarAddress());
+        sync();
+        window.addEventListener(STELLAR_SESSION_EVENT, sync);
+        window.addEventListener('focus', sync);
         void freighterAvailable().then((ok) => {
             setMobileHint(!ok && isLikelyMobileDevice());
         });
+        return () => {
+            window.removeEventListener(STELLAR_SESSION_EVENT, sync);
+            window.removeEventListener('focus', sync);
+        };
     }, []);
 
     const connectStellar = async () => {

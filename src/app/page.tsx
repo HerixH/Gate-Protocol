@@ -21,7 +21,7 @@ import { DatetimePickerField } from '@/components/DatetimePickerField';
 import { EventsNearMe } from '@/components/EventsNearMe';
 import { AttendeeDiscover } from '@/components/AttendeeDiscover';
 import { connectFreighter } from '@/lib/stellar-freighter-pay';
-import { readStellarAddress } from '@/lib/stellar-session';
+import { readStellarAddress, STELLAR_SESSION_EVENT } from '@/lib/stellar-session';
 import {
   isEventOrganizer,
   formatOrganizerShort,
@@ -162,6 +162,9 @@ function HomeContent() {
 
   useEffect(() => {
     setStellarAddress(readStellarAddress());
+    const syncStellar = () => setStellarAddress(readStellarAddress());
+    window.addEventListener(STELLAR_SESSION_EVENT, syncStellar);
+    return () => window.removeEventListener(STELLAR_SESSION_EVENT, syncStellar);
   }, []);
 
   const [showScanner, setShowScanner] = useState(false);

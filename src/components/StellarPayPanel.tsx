@@ -5,6 +5,7 @@ import {
     clientStellarNetwork,
     clientStellarTreasury,
     clientStellarUsdcIssuer,
+    setClientStellarTreasury,
 } from '@/lib/stellar-client-config';
 import { connectFreighter, freighterAvailable, payTicketUsdcWithFreighter } from '@/lib/stellar-freighter-pay';
 import { readStellarAddress } from '@/lib/stellar-session';
@@ -15,6 +16,7 @@ type Props = {
     /** Optional memo (e.g. email) — max 28 chars on Stellar text memo */
     memoHint?: string;
     onPaid: (txHash: string) => void;
+    onConnected?: (address: string) => void;
     disabled?: boolean;
 };
 
@@ -22,20 +24,33 @@ type Props = {
  * Stellar USDC pay panel (wallet connect → pay → parent gets tx hash).
  * Desktop: Freighter extension. Mobile: WalletConnect → Freighter Mobile.
  */
-export function StellarPayPanel({ amountUsdc, memoHint, onPaid, disabled }: Props) {
+export function StellarPayPanel({ amountUsdc, memoHint, onPaid, onConnected, disabled }: Props) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const [address, setAddress] = useState<string | null>(null);
     const [mobileHint, setMobileHint] = useState(false);
+    const [treasury, setTreasury] = useState(clientStellarTreasury);
     const network = clientStellarNetwork();
-    const treasury = clientStellarTreasury();
     const issuer = clientStellarUsdcIssuer();
 
     useEffect(() => {
-        setAddress(readStellarAddress());
+        const saved = readStellarAddress();
+        setAddress(saved);
         void freighterAvailable().then((ok) => {
             setMobileHint(!ok && isLikelyMobileDevice());
         });
+        if (!clientStellarTreasury()) {
+            void fetch('/api/app-config', { cache: 'no-store' })
+                .then((res) => (res.ok ? res.json() : null))
+                .then((data) => {
+                    const next = typeof data?.stellarTreasury === 'string' ? data.stellarTreasury.trim() : '';
+                    if (/^G[A-Z0-9]{55}$/.test(next)) {
+                        setClientStellarTreasury(next);
+                        setTreasury(next);
+                    }
+                })
+                .catch(() => {});
+        }
     }, []);
 
     const handleConnect = async () => {
@@ -48,6 +63,7 @@ export function StellarPayPanel({ amountUsdc, memoHint, onPaid, disabled }: Prop
                 return;
             }
             setAddress(r.address);
+            onConnected?.(r.address);
         } finally {
             setBusy(false);
         }
@@ -63,6 +79,7 @@ export function StellarPayPanel({ amountUsdc, memoHint, onPaid, disabled }: Prop
                 return;
             }
             setAddress(r.address);
+            onConnected?.(r.address);
             onPaid(r.hash);
         } finally {
             setBusy(false);
@@ -94,21 +111,19 @@ export function StellarPayPanel({ amountUsdc, memoHint, onPaid, disabled }: Prop
                 <p className="text-[9px] font-mono text-violet-200/80 truncate">Connected: {address}</p>
             ) : null}
             <div className="flex flex-col sm:flex-row gap-2">
+                {!address ? (
+                    <button
+                        type="button"
+                        disabled={busy || disabled}
+                        onClick={() => void handleConnect()}
+                        className="flex-1 py-2.5 border border-violet-400/40 text-[8px] font-black uppercase tracking-widest text-violet-100 hover:bg-violet-500/20 disabled:opacity-40"
+                    >
+                        {busy ? 'Connecting…' : 'Connect Stellar wallet'}
+                    </button>
+                ) : null}
                 <button
                     type="button"
                     disabled={busy || disabled}
-                    onClick={() => void handleConnect()}
-                    className="flex-1 py-2.5 border border-violet-400/40 text-[8px] font-black uppercase tracking-widest text-violet-100 hover:bg-violet-500/20 disabled:opacity-40"
-                >
-                    {busy && !address
-                        ? 'Connecting…'
-                        : address
-                          ? 'Reconnect wallet'
-                          : 'Connect Stellar wallet'}
-                </button>
-                <button
-                    type="button"
-                    disabled={busy || disabled || !treasury}
                     onClick={() => void handlePay()}
                     className="flex-1 py-2.5 bg-violet-500 text-black text-[8px] font-black uppercase tracking-widest hover:bg-violet-400 disabled:opacity-40"
                 >

@@ -17,8 +17,16 @@ export function clientStellarHorizonUrl(): string {
         : 'https://horizon.stellar.org';
 }
 
+let treasuryOverride = '';
+
+/** Runtime treasury from the server when the public env var was not baked into the client. */
+export function setClientStellarTreasury(address: string): void {
+    const next = address.trim();
+    if (/^G[A-Z0-9]{55}$/.test(next)) treasuryOverride = next;
+}
+
 export function clientStellarTreasury(): string {
-    return (process.env.NEXT_PUBLIC_STELLAR_TREASURY || '').trim();
+    return treasuryOverride || (process.env.NEXT_PUBLIC_STELLAR_TREASURY || '').trim();
 }
 
 /** Circle USDC mainnet issuer; testnet default is a common test USDC issuer. */
