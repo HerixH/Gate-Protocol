@@ -1,5 +1,50 @@
 # Gate Protocol × Stellar — technical architecture
 
+## Target stack
+
+Product architecture. Event and ticket engines sit above payment; Soroban contracts back access and attendance; the AI layer and API sit below the chain.
+
+```mermaid
+flowchart TB
+  GP[GATE PROTOCOL]
+  GP --> EE[Event engine]
+  GP --> TE[Ticket engine]
+  EE --> ED[Event database]
+  TE --> TS[Ticket state]
+  ED --> PE[Payment engine]
+  TS --> PE
+  PE --> SU[Stellar / USDC]
+  SU --> SC[Soroban contracts]
+  SC --> AE[Access engine]
+  SC --> AT[Attendance]
+  AE --> QR[QR / NFC]
+  AT --> CI[Check-in]
+  QR --> AI[GATE AI layer]
+  CI --> AI
+  AI --> OAI[Organizer AI]
+  AI --> AAI[Attendee AI]
+  AI --> SAI[Security AI]
+  OAI --> API[GATE API / SDK]
+  AAI --> API
+  SAI --> API
+  API --> TPA[Third-party apps]
+```
+
+| Layer | Role |
+|-------|------|
+| Event engine / event database | Create and store events |
+| Ticket engine / ticket state | Paid and free ticket lifecycle |
+| Payment engine | Stellar and USDC settlement |
+| Soroban contracts | On-chain rules for access and attendance |
+| Access engine | QR and NFC entry |
+| Attendance | Check-in and proof of presence |
+| Organizer AI | Event creation, analytics, pricing, insights |
+| Attendee AI | Discovery, recommendations, purchasing, planning |
+| Security AI | Fraud, risk, abuse, detection |
+| GATE API / SDK | Integration surface for third-party apps |
+
+Runtime code is `src/protocol`. HTTP for third-party apps is `src/app/api/v1`. The client helper is `src/sdk/gate-client.ts`. Organizer, attendee, and security assistants are rule-based over live event and ticket data. Check-in minting still completes at `POST /api/verify` after `POST /api/v1/attendance` allows it.
+
 ## Product
 
 Gate Protocol is an event host platform: create events, paid tickets, registration (wallet or email), roster/CSV, QR check-in. Historically payments used **USDC on Base**. SCF Build funds a **first-class Stellar USDC rail** so organizers in Africa and Stellar communities can settle tickets on Stellar.

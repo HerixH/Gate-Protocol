@@ -18,18 +18,13 @@ import {
     type TicketPaymentFields,
 } from '@/lib/event-payment';
 import { sendRegistrationEmailsAfterSignup } from '@/lib/email';
-import { verifyUsdcTicketPayment } from '@/lib/usdc-payment';
-import {
-    looksLikeBaseTxHash,
-    looksLikeStellarTxHash,
-    verifyStellarUsdcPayment,
-} from '@/lib/stellar-payment';
+import { looksLikeBaseTxHash, looksLikeStellarTxHash } from '@/lib/stellar-payment';
+import { gate } from '@/protocol';
 import { stellarExplorerTxUrl } from '@/lib/attendance-mint';
 
 export const dynamic = 'force-dynamic';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const TREASURY = (process.env.TREASURY_WALLET || process.env.NEXT_PUBLIC_TREASURY_ADDRESS || '').trim();
 
 function ticketPrice(ev: { ticketPriceUsdc?: number } | null | undefined): number {
     if (!ev?.ticketPriceUsdc) return 0;
@@ -72,7 +67,7 @@ function paymentExplorerForRail(
 }
 
 async function resolvePaidTicketOpts(
-    ev: Pick<
+    ev: { id: string } & Pick<
         TicketPaymentFields,
         'ticketAcceptUsdc' | 'ticketAcceptMobileMoney' | 'ticketAcceptStellar' | 'ticketAcceptStepay'
     >,
@@ -122,8 +117,10 @@ async function resolvePaidTicketOpts(
                     status: 400,
                 };
             }
-            const v = await verifyStellarUsdcPayment(txHash, price);
-            if (!v.ok) return { ok: false, error: v.error || 'Stellar payment verification failed', status: 400 };
+            const replay = await gate.ai.security.assessPaymentReplay(txHash);
+            if (replay.severity === 'block') return { ok: false, error: replay.message, status: 409 };
+            const v = await gate.payments.verify({ eventId: ev.id, rail: 'stellar', txHash });
+            if (!v.ok) return { ok: false, error: v.message || 'Stellar payment verification failed', status: 400 };
             return {
                 ok: true,
                 payment: { txHash, rail: 'stellar' },
@@ -139,8 +136,10 @@ async function resolvePaidTicketOpts(
                 status: 400,
             };
         }
-        const v = await verifyUsdcTicketPayment(txHash, price, TREASURY);
-        if (!v.ok) return { ok: false, error: v.error || 'Payment verification failed', status: 400 };
+        const replay = await gate.ai.security.assessPaymentReplay(txHash);
+        if (replay.severity === 'block') return { ok: false, error: replay.message, status: 409 };
+        const v = await gate.payments.verify({ eventId: ev.id, rail: 'usdc', txHash });
+        if (!v.ok) return { ok: false, error: v.message || 'Payment verification failed', status: 400 };
         return {
             ok: true,
             payment: { txHash, rail: 'base' },
@@ -179,11 +178,6 @@ export async function POST(request: Request) {
         }
 
         const price = ticketPrice(ev);
-        const paymentDefaults = {
-            ticketAcceptUsdc: true,
-            ticketAcceptMobileMoney: true,
-            ticketAcceptStellar: false,
-        };
 
         const max = ev.maxAttendees != null && ev.maxAttendees > 0 ? ev.maxAttendees : null;
         if (max != null) {
@@ -224,7 +218,7 @@ export async function POST(request: Request) {
                 return alreadyRegisteredResponse(eventId, { email: emailStr });
             }
 
-            const paid = await resolvePaidTicketOpts(ev ?? paymentDefaults, price, body);
+            const paid = await resolvePaidTicketOpts(ev, price, body);
             if (!paid.ok) return NextResponse.json({ error: paid.error }, { status: paid.status });
             if (paid.payment?.txHash && (await isPaymentTxHashUsed(paid.payment.txHash))) {
                 return NextResponse.json(
@@ -314,7 +308,7 @@ export async function POST(request: Request) {
                 return alreadyRegisteredResponse(eventId, { email: emailStr });
             }
 
-            const paid = await resolvePaidTicketOpts(ev ?? paymentDefaults, price, body);
+            const paid = await resolvePaidTicketOpts(ev, price, body);
             if (!paid.ok) return NextResponse.json({ error: paid.error }, { status: paid.status });
             if (paid.payment?.txHash && (await isPaymentTxHashUsed(paid.payment.txHash))) {
                 return NextResponse.json(

@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { mintResultToDbFields, peekCode, updateAttendanceMint, verifyCode } from '@/lib/codes';
 import { getEventByCode, incrementAttendee } from '@/lib/events';
-import { getRegistrationForEvent, isRegistered, isRegisteredByEmail } from '@/lib/registrations';
+import { getRegistrationForEvent } from '@/lib/registrations';
 import { sendAttendanceVerifiedEmail } from '@/lib/email';
 import { mintAttendanceProof } from '@/lib/attendance-mint';
+import { gate } from '@/protocol';
 import { createPublicClient, http, parseAbi } from 'viem';
 import { base } from 'viem/chains';
 
@@ -30,45 +31,19 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: 'Code is required' }, { status: 400 });
         }
 
-        // 1. Peek at the code to see if it exists and check if it's linked to an event
+        const preview = await gate.attendance.previewCheckIn({
+            code,
+            wallet: typeof wallet === 'string' ? wallet : undefined,
+            email: email || undefined,
+        });
+        if (preview.security.severity === 'block') {
+            const status = preview.security.code === 'missing_code' || preview.security.code === 'unknown_code' ? 400 : 403;
+            return NextResponse.json({ success: false, message: preview.security.message }, { status });
+        }
+
+        // Peek remains for VIP and mint. Security AI already allowed this code.
         const claim = await peekCode(code);
         const event = await getEventByCode(code);
-
-        // If it's not a valid code and not an event code, it's invalid
-        if (!claim && !event) {
-            return NextResponse.json({ success: false, message: 'Invalid or already used code.' }, { status: 400 });
-        }
-
-        // 3. Check for registration (wallet events vs email-only events)
-        if (event) {
-            const isEmailMode = event.isBlockchain === false;
-            if (isEmailMode) {
-                if (!email) {
-                    return NextResponse.json({
-                        success: false,
-                        message: 'Enter the email you used to register, or connect a wallet if you registered with one.',
-                    }, { status: 400 });
-                }
-                if (!(await isRegisteredByEmail(event.id, email))) {
-                    return NextResponse.json({
-                        success: false,
-                        message: 'Verification denied: register for this event with this email first.',
-                    }, { status: 403 });
-                }
-            } else {
-                const hasWallet = Boolean(wallet && wallet !== '0xDEV');
-                const registeredWallet = hasWallet ? await isRegistered(event.id, wallet) : false;
-                const registeredEmail = email ? await isRegisteredByEmail(event.id, email) : false;
-                if (!registeredWallet && !registeredEmail) {
-                    return NextResponse.json({
-                        success: false,
-                        message: hasWallet
-                            ? 'Verification denied: register for this event with this wallet first.'
-                            : 'Verification denied: connect the wallet you registered with, or register first.',
-                    }, { status: 403 });
-                }
-            }
-        }
 
         // 4. If it's a VIP event, check token balance
         if (event?.isVip && event.vipTokenAddress) {

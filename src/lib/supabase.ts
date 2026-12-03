@@ -39,12 +39,29 @@ export const isUsingServiceRole = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY)
 
 let client: SupabaseClient | null = null;
 
+async function fetchSupabase(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const run = (timeoutMs: number) => {
+    const timeout = AbortSignal.timeout(timeoutMs);
+    const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
+    return fetch(input, { ...init, signal });
+  };
+  try {
+    return await run(12_000);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (!/timeout|fetch failed|aborted|ECONNRESET|ETIMEDOUT/i.test(message)) throw error;
+    return run(12_000);
+  }
+}
+
 export function getSupabase(): SupabaseClient {
   if (!client) {
     if (!supabaseUrl || !supabaseServiceKey) {
       throw new Error('Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY / NEXT_PUBLIC_SUPABASE_ANON_KEY');
     }
-    client = createClient(supabaseUrl, supabaseServiceKey);
+    client = createClient(supabaseUrl, supabaseServiceKey, {
+      global: { fetch: fetchSupabase },
+    });
   }
   return client;
 }

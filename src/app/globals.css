@@ -60,11 +60,17 @@
     --primary: #ffffff;
     --secondary: #a1a1aa;
     --accent: #3b82f6;
+    --surface-glass: rgba(255, 255, 255, 0.03);
+    --border-subtle: rgba(255, 255, 255, 0.08);
+    --scrollbar-thumb: #222;
+    --scrollbar-thumb-hover: #444;
+    color-scheme: dark;
   }
 
   html {
     overflow-x: clip;
     max-width: 100%;
+    color-scheme: dark;
   }
 
   body {
@@ -97,31 +103,31 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #222;
+  background: var(--scrollbar-thumb);
   border-radius: 0;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #444;
+  background: var(--scrollbar-thumb-hover);
 }
 
 .premium-glass {
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--surface-glass);
   backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-subtle);
 }
 
 .text-gradient {
   @apply bg-clip-text text-transparent bg-gradient-to-b from-white to-white/40;
 }
 
-.btn-premium {
-  @apply relative px-6 sm:px-8 py-4 bg-white text-black font-medium transition-all duration-500 hover:scale-[1.02] active:scale-[0.98] overflow-hidden max-w-full;
+.grid-bg {
+  background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--foreground) 5%, transparent) 1px, transparent 0);
+  background-size: 40px 40px;
 }
 
-.grid-bg {
-  background-image: radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.05) 1px, transparent 0);
-  background-size: 40px 40px;
+.btn-premium {
+  @apply relative px-6 sm:px-8 py-4 bg-white text-black font-medium transition-all duration-500 hover:scale-[1.02] active:scale-[0.98] overflow-hidden max-w-full;
 }
 
 @keyframes slow-pan {

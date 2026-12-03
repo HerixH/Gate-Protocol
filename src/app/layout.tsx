@@ -1,8 +1,13 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Press_Start_2P } from "next/font/google";
 import "./globals.css";
 
 import { Providers } from "@/components/Providers";
+
+export const viewport: Viewport = {
+  themeColor: "#020202",
+  colorScheme: "dark",
+};
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -27,14 +32,16 @@ const siteUrl =
 
 export const metadata: Metadata = {
   title: "GATE PROTOCOL | NFT Attendance",
-  description: "Secure, time-limited proof of attendance for your events.",
+  description:
+    "Decentralized attendance verification, ticketing, and event management on Stellar. Cryptographic QR check-in and POAP-style proof in the attendee wallet.",
   icons: {
     icon: "/favicon.svg",
     apple: "/favicon.svg",
   },
   openGraph: {
     title: "GATE PROTOCOL | NFT Attendance",
-    description: "Secure, time-limited proof of attendance for your events.",
+    description:
+      "Decentralized attendance verification, ticketing, and event management on Stellar.",
     url: siteUrl,
     siteName: "GATE PROTOCOL",
     images: [
@@ -51,7 +58,8 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "GATE PROTOCOL | NFT Attendance",
-    description: "Secure, time-limited proof of attendance for your events.",
+    description:
+      "Decentralized attendance verification, ticketing, and event management on Stellar.",
     images: [`${siteUrl}/opengraph-image.png`],
   },
 };
@@ -62,10 +70,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className="dark" style={{ colorScheme: "dark" }}>
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${pressStart.variable} antialiased`}
-        suppressHydrationWarning
       >
         <Providers>{children}</Providers>
       </body>

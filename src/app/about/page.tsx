@@ -2,6 +2,7 @@
 import { motion } from 'framer-motion';
 import Link from 'next/link';
 import { PageFooter } from '@/components/PageFooter';
+import { ProtocolArchitecture } from '@/components/ProtocolArchitecture';
 
 export default function About() {
     return (
@@ -39,34 +40,47 @@ export default function About() {
 
                     {/* Tag */}
                     <div className="inline-block py-1.5 border-b border-white/20 mb-10">
-                        <span className="text-[9px] font-bold tracking-[0.4em] uppercase text-white/40">About the Protocol</span>
+                        <span className="text-[9px] font-bold tracking-[0.4em] uppercase text-white/40">
+                            Introduction to GATE PROTOCOL
+                        </span>
                     </div>
 
-                    <h1 className="text-5xl lg:text-7xl font-black tracking-tighter leading-none mb-8 text-white">
+                    <h1 className="text-5xl lg:text-7xl font-black tracking-tighter leading-none mb-6 text-white">
                         What is<br />
-                        <span className="text-white/90">GATE?</span>
+                        <span className="text-white/90">GATE PROTOCOL?</span>
                     </h1>
+
+                    <p className="text-sm lg:text-base text-white/50 font-mono tracking-wide leading-relaxed mb-10 max-w-2xl">
+                        Decentralized attendance verification, ticketing, and event management on the{' '}
+                        <span className="text-white/75">Stellar</span> blockchain.
+                    </p>
 
                     <div className="space-y-10 text-white/60 font-light leading-relaxed text-base lg:text-lg">
                         <p>
-                            GATE PROTOCOL is a decentralised attendance verification system built on{' '}
+                            GATE Protocol is a decentralised attendance verification system built on{' '}
                             <span className="text-white/90 font-medium">Stellar</span>. Organisers run events,
                             check-ins, and ticketing in one place, with Stellar and Stepay checkout.
                         </p>
                         <p>
-                            Unlike traditional ticketing systems that rely on centralised databases, GATE PROTOCOL uses
+                            Unlike traditional ticketing systems that rely on centralised databases, GATE Protocol uses
                             cryptographic QR codes and smart contracts so every check-in is verifiable, immutable, and
                             owned by the attendee, not the platform.
                         </p>
                     </div>
 
+                    <div className="my-12">
+                        <h2 className="text-[9px] font-bold tracking-[0.35em] uppercase text-white/35 mb-6">
+                            Key features of the platform
+                        </h2>
+                    </div>
+
                     {/* Stats row */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 my-16 border-y border-white/5 py-10">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 my-8 border-y border-white/5 py-10">
                         {[
                             { label: 'Proof', value: 'On-chain' },
                             { label: 'Tickets', value: 'Paid & free' },
-                            { label: 'Status', value: 'Live' },
-                            { label: 'Available', value: 'Web and app' },
+                            { label: 'Status', value: 'Prototype' },
+                            { label: 'Available', value: 'Web' },
                         ].map(s => (
                             <div key={s.label} className="space-y-2">
                                 <p className="text-[9px] tracking-[0.35em] uppercase text-white/30 font-bold">{s.label}</p>
@@ -96,10 +110,33 @@ export default function About() {
                         <div>
                             <h2 className="text-lg font-black tracking-tight text-white mb-3 uppercase">Unified payments</h2>
                             <p>
-                                One ticket price. Hosts enable Stellar and/or Stepay for checkout, and guests pay with
-                                Freighter or Stepay at signup.
+                                One ticket price. Hosts enable Stellar and Stepay for checkout, and guests pay with
+                                Freighter or Stepay during sign-up.
                             </p>
                         </div>
+
+                        <div>
+                            <h2 className="text-lg font-black tracking-tight text-white mb-3 uppercase">Benefits</h2>
+                            <ul className="grid sm:grid-cols-2 gap-3 text-sm">
+                                {[
+                                    'Tamper-proof attendance records',
+                                    'On-chain verification',
+                                    'Attendee-owned credentials',
+                                    'Integrated ticketing',
+                                    'Streamlined event management',
+                                    'Blockchain-based trust',
+                                ].map((item) => (
+                                    <li
+                                        key={item}
+                                        className="border border-white/5 bg-white/[0.02] px-3 py-2.5"
+                                    >
+                                        {item}
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+
+                        <ProtocolArchitecture />
                     </div>
 
 

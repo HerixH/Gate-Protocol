@@ -67,6 +67,33 @@ export default function Developer() {
                         </blockquote>
                     </div>
 
+                    <div className="border border-white/10 bg-white/[0.02] p-8 mb-6">
+                        <p className="text-[9px] tracking-[0.4em] uppercase font-bold mb-4 text-white/50">GATE API / SDK</p>
+                        <p className="text-white/40 text-sm font-light leading-relaxed mb-6">
+                            Third-party apps talk to the protocol stack at <span className="text-white/70 font-mono">/api/v1</span>.
+                            The client lives in <span className="text-white/70 font-mono">src/sdk/gate-client.ts</span>.
+                            <span className="text-white/70"> checkIn</span> reviews the guest, then mints.
+                            <span className="text-white/70"> verifyPayment</span> checks the USDC hash, then{' '}
+                            <span className="text-white/70">register</span> saves the ticket.
+                        </p>
+                        <ul className="space-y-2 font-mono text-[11px] text-white/55">
+                            {[
+                                'GET /api/v1',
+                                'GET /api/v1/events',
+                                'GET /api/v1/events/:id',
+                                'GET /api/v1/discover?q=',
+                                'GET /api/v1/insights',
+                                'GET /api/v1/access?eventId=&medium=qr|nfc',
+                                'POST /api/v1/attendance',
+                                'POST /api/v1/verify',
+                                'POST /api/v1/payments/verify',
+                                'POST /api/v1/registrations',
+                            ].map((line) => (
+                                <li key={line}>{line}</li>
+                            ))}
+                        </ul>
+                    </div>
+
                     {/* Support */}
                     <div className="border border-white/10 bg-white/[0.02] p-8 relative">
                         <p className="text-[9px] tracking-[0.4em] uppercase font-bold mb-2 text-white/50">Support My Journey</p>

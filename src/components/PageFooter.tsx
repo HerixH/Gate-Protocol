@@ -16,26 +16,17 @@ export function PageFooter() {
             <div className="max-w-4xl mx-auto w-full px-5 sm:px-6 lg:px-12 py-6">
                 <nav
                     aria-label="Footer"
-                    className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2.5 sm:gap-x-0 sm:gap-y-2"
+                    className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2.5"
                 >
-                    {LINKS.map((link, i) => (
-                        <span key={link.label} className="inline-flex items-center">
-                            <Link
-                                href={link.href}
-                                onClick={(e) => e.stopPropagation()}
-                                className="text-[9px] tracking-[0.18em] sm:tracking-[0.28em] uppercase text-white/40 hover:text-white transition-colors font-bold whitespace-nowrap"
-                            >
-                                {link.label}
-                            </Link>
-                            {i < LINKS.length - 1 ? (
-                                <span
-                                    className="hidden sm:inline text-white/15 text-[10px] mx-3.5 select-none"
-                                    aria-hidden
-                                >
-                                    |
-                                </span>
-                            ) : null}
-                        </span>
+                    {LINKS.map((link) => (
+                        <Link
+                            key={link.label}
+                            href={link.href}
+                            onClick={(e) => e.stopPropagation()}
+                            className="text-[9px] tracking-[0.18em] sm:tracking-[0.28em] uppercase text-white/40 hover:text-white transition-colors font-bold whitespace-nowrap"
+                        >
+                            {link.label}
+                        </Link>
                     ))}
                 </nav>
             </div>

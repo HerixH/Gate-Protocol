@@ -18,7 +18,7 @@ import {
     isPendingMobileRegistration,
 } from '@/lib/event-payment';
 import { getEventStatus, formatEventDateTime, isPast, isOngoing, isUpcoming } from '@/lib/event-status';
-import { isEventOrganizer, organizerAuthParamsForEvent, organizerListAuthSuffixForEvent } from '@/lib/event-organizer';
+import { isEventOrganizer, makeEmailOrganizerId, organizerAuthParamsForEvent, organizerListAuthSuffixForEvent } from '@/lib/event-organizer';
 import type { OrganizerEvent } from '@/lib/organizer-event';
 import { getPublicRegistrationLink } from '@/lib/organizer-event';
 import { downloadEventQrImage } from '@/lib/organizer-qr';
@@ -94,6 +94,20 @@ function OrganizerDashboardInner() {
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [toast, setToast] = useState<string | null>(null);
     const [showManage, setShowManage] = useState(false);
+    const [promoteBusy, setPromoteBusy] = useState(false);
+    const [promoteOpen, setPromoteOpen] = useState(false);
+    const [promoteCountry, setPromoteCountry] = useState('');
+    const [promoteCommunity, setPromoteCommunity] = useState('');
+    const [promoteMessage, setPromoteMessage] = useState('');
+    const [promoteChoices, setPromoteChoices] = useState<{
+        countries: { code: string; name: string; people: number }[];
+        communities: { id: string; label: string; people: number }[];
+    } | null>(null);
+    const [promoteResult, setPromoteResult] = useState<{
+        eventId: string;
+        message: string;
+        results: { email: string; ok: boolean; error?: string }[];
+    } | null>(null);
 
     const [attendees, setAttendees] = useState<OrganizerAttendeeRow[]>([]);
     const [registrations, setRegistrations] = useState<OrganizerRegRow[]>([]);
@@ -101,6 +115,7 @@ function OrganizerDashboardInner() {
     const [eventSearch, setEventSearch] = useState('');
     const [rosterSearch, setRosterSearch] = useState('');
     const [rosterFilter, setRosterFilter] = useState<RosterFilter>('all');
+    const [aiHints, setAiHints] = useState<string[]>([]);
 
     const showToast = (msg: string) => {
         setToast(msg);
@@ -134,6 +149,40 @@ function OrganizerDashboardInner() {
     useEffect(() => {
         fetchManaged();
     }, [fetchManaged]);
+
+    useEffect(() => {
+        if (!signedIn) {
+            setAiHints([]);
+            return;
+        }
+        const organizers = [
+            address?.trim(),
+            organizerSessionEmail ? makeEmailOrganizerId(organizerSessionEmail) : '',
+        ].filter((id): id is string => Boolean(id));
+        if (!organizers.length) return;
+        let cancelled = false;
+        Promise.all(
+            organizers.map((id) =>
+                fetch(`/api/v1/insights?organizer=${encodeURIComponent(id)}`, { cache: 'no-store' })
+                    .then((res) => (res.ok ? res.json() : null))
+                    .catch(() => null),
+            ),
+        ).then((payloads) => {
+            if (cancelled) return;
+            const hints: string[] = [];
+            for (const payload of payloads) {
+                const rows = Array.isArray(payload?.rows) ? payload.rows : [];
+                for (const row of rows) {
+                    const lines = Array.isArray(row.insights) ? row.insights : [];
+                    if (lines[0] && row.name) hints.push(`${row.name}: ${lines[0]}`);
+                }
+            }
+            setAiHints(hints.slice(0, 4));
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [signedIn, address, organizerSessionEmail]);
 
     const selectedEvent = useMemo(
         () => events.find((e) => e.id.toLowerCase() === (selectedId ?? '').toLowerCase()) ?? null,
@@ -637,26 +686,23 @@ function OrganizerDashboardInner() {
                             </div>
 
                             {!loading && events.length === 0 ? (
-                                <div className="border border-amber-500/25 bg-amber-500/[0.05] p-5 space-y-2">
-                                    <p className="text-[10px] uppercase tracking-widest text-amber-400/90 font-bold">
-                                        No events for this sign-in
+                                <div className="border border-white/15 bg-white/[0.03] p-6 space-y-3">
+                                    <p className="text-[10px] uppercase tracking-widest text-white font-bold">
+                                        Create an event
                                     </p>
-                                    <p className="text-[11px] text-white/55 leading-relaxed">
-                                        {isConnected && !organizerSessionEmail
-                                            ? 'This wallet has no hosted events yet — or your events were created with email. Sign in with the organizer email you used.'
-                                            : !isConnected && organizerSessionEmail
-                                              ? 'No events for this email — connect the wallet you used, or check the spelling matches create-event email.'
-                                              : 'Create your first event, or try the other sign-in method.'}
+                                    <p className="text-[12px] text-white/60 leading-relaxed max-w-md">
+                                        That is the only step until you have an event. After it exists, you can promote it to people who attended or verified anywhere, in a country or VIP community you choose.
                                     </p>
                                     <Link
                                         href="/?create=1"
-                                        className="inline-block text-[9px] uppercase text-white font-bold hover:underline"
+                                        className="inline-block text-[9px] uppercase tracking-widest text-black bg-white px-4 py-2 font-bold hover:bg-white/90"
                                     >
-                                        Create event →
+                                        Create event
                                     </Link>
                                 </div>
                             ) : null}
 
+                            {events.length > 0 ? (
                             <div className="flex flex-wrap items-stretch gap-0 border border-white/10 divide-x divide-white/10 overflow-x-auto">
                                 {[
                                     { label: 'Events', value: totals.events },
@@ -686,6 +732,21 @@ function OrganizerDashboardInner() {
                                     </div>
                                 ))}
                             </div>
+
+                            ) : null}
+
+                            {events.length > 0 && aiHints.length > 0 ? (
+                                <section aria-label="Organizer AI" className="border border-white/10 bg-white/[0.02] p-4 space-y-2">
+                                    <p className="text-[8px] uppercase tracking-widest text-white/40 font-bold">Organizer AI</p>
+                                    <ul className="space-y-1">
+                                        {aiHints.map((hint) => (
+                                            <li key={hint} className="text-[11px] text-white/70 leading-relaxed">
+                                                {hint}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </section>
+                            ) : null}
 
                             {error ? <p className="text-[10px] text-red-400 font-mono">{error}</p> : null}
 
@@ -873,6 +934,45 @@ function OrganizerDashboardInner() {
                                                             Edit event
                                                         </ActionBtn>
                                                     ) : null}
+                                                    {isSelectedOwner && !selectedEvent.cancelledAt && !isPast(selectedEvent.date, selectedEvent.endDate) ? (
+                                                        <ActionBtn
+                                                            disabled={promoteBusy}
+                                                            onClick={async () => {
+                                                                setPromoteOpen(true);
+                                                                setPromoteResult(null);
+                                                                if (promoteChoices) return;
+                                                                try {
+                                                                    const res = await fetch('/api/events/promote', {
+                                                                        credentials: 'include',
+                                                                    });
+                                                                    const data = await res.json().catch(() => ({}));
+                                                                    if (!res.ok) {
+                                                                        setPromoteResult({
+                                                                            eventId: selectedEvent.id,
+                                                                            message:
+                                                                                typeof data?.error === 'string'
+                                                                                    ? data.error
+                                                                                    : 'Could not load promotion choices.',
+                                                                            results: [],
+                                                                        });
+                                                                        return;
+                                                                    }
+                                                                    setPromoteChoices({
+                                                                        countries: Array.isArray(data?.countries) ? data.countries : [],
+                                                                        communities: Array.isArray(data?.communities) ? data.communities : [],
+                                                                    });
+                                                                } catch {
+                                                                    setPromoteResult({
+                                                                        eventId: selectedEvent.id,
+                                                                        message: 'Network error while loading promotion choices.',
+                                                                        results: [],
+                                                                    });
+                                                                }
+                                                            }}
+                                                        >
+                                                            Promote
+                                                        </ActionBtn>
+                                                    ) : null}
                                                     {isSelectedOwner &&
                                                     isUpcoming(selectedEvent.date, selectedEvent.endDate) ? (
                                                         selectedEvent.cancelledAt ? (
@@ -900,6 +1000,132 @@ function OrganizerDashboardInner() {
                                                     </Link>
                                                 </div>
                                             </div>
+
+                                            {promoteOpen ? (
+                                                <section className="border border-white/15 bg-white/[0.03] p-4 space-y-3">
+                                                    <p className="text-[8px] uppercase tracking-widest text-white/45 font-bold">
+                                                        Promotion
+                                                    </p>
+                                                    <p className="text-[11px] text-white/55 leading-relaxed">
+                                                        Sends to people who attended or verified at any event in the country or VIP community you pick.
+                                                        {selectedEvent.isVip ? ' This event is VIP, so a VIP community is a direct match.' : ''}
+                                                    </p>
+                                                    <label className="block space-y-1">
+                                                        <span className="text-[8px] uppercase tracking-widest text-white/40">Country</span>
+                                                        <select
+                                                            value={promoteCountry}
+                                                            onChange={(e) => {
+                                                                setPromoteCountry(e.target.value);
+                                                                if (e.target.value) setPromoteCommunity('');
+                                                            }}
+                                                            className="w-full bg-black border border-white/15 px-3 py-2 text-[12px] text-white"
+                                                        >
+                                                            <option value="">Choose a country…</option>
+                                                            {(promoteChoices?.countries ?? []).map((country) => (
+                                                                <option key={country.code} value={country.code}>
+                                                                    {country.name} · {country.people}
+                                                                </option>
+                                                            ))}
+                                                        </select>
+                                                    </label>
+                                                    <label className="block space-y-1">
+                                                        <span className="text-[8px] uppercase tracking-widest text-white/40">VIP community</span>
+                                                        <select
+                                                            value={promoteCommunity}
+                                                            onChange={(e) => {
+                                                                setPromoteCommunity(e.target.value);
+                                                                if (e.target.value) setPromoteCountry('');
+                                                            }}
+                                                            className="w-full bg-black border border-white/15 px-3 py-2 text-[12px] text-white"
+                                                        >
+                                                            <option value="">Choose a VIP community…</option>
+                                                            {(promoteChoices?.communities ?? []).map((community) => (
+                                                                <option key={community.id} value={community.id}>
+                                                                    {community.label} · {community.people}
+                                                                </option>
+                                                            ))}
+                                                        </select>
+                                                    </label>
+                                                    <label className="block space-y-1">
+                                                        <span className="text-[8px] uppercase tracking-widest text-white/40">Message</span>
+                                                        <textarea
+                                                            value={promoteMessage}
+                                                            onChange={(e) => setPromoteMessage(e.target.value.slice(0, 500))}
+                                                            rows={3}
+                                                            placeholder="Add a note that goes in the email"
+                                                            className="w-full bg-black border border-white/15 px-3 py-2 text-[12px] text-white placeholder:text-white/30"
+                                                        />
+                                                    </label>
+                                                    <button
+                                                        type="button"
+                                                        disabled={promoteBusy || (!promoteCountry && !promoteCommunity)}
+                                                        onClick={async () => {
+                                                            if (promoteBusy) return;
+                                                            setPromoteBusy(true);
+                                                            setPromoteResult({
+                                                                eventId: selectedEvent.id,
+                                                                message: 'Sending promotion…',
+                                                                results: [],
+                                                            });
+                                                            try {
+                                                                const res = await fetch('/api/events/promote', {
+                                                                    method: 'POST',
+                                                                    credentials: 'include',
+                                                                    headers: { 'Content-Type': 'application/json' },
+                                                                    body: JSON.stringify({
+                                                                        eventId: selectedEvent.id,
+                                                                        country: promoteCountry || undefined,
+                                                                        communityId: promoteCommunity || undefined,
+                                                                        message: promoteMessage,
+                                                                    }),
+                                                                });
+                                                                const data = await res.json().catch(() => ({}));
+                                                                setPromoteResult({
+                                                                    eventId: selectedEvent.id,
+                                                                    message:
+                                                                        typeof data?.message === 'string'
+                                                                            ? data.message
+                                                                            : typeof data?.error === 'string'
+                                                                              ? data.error
+                                                                              : 'Could not promote this event.',
+                                                                    results: Array.isArray(data?.results) ? data.results : [],
+                                                                });
+                                                            } catch {
+                                                                setPromoteResult({
+                                                                    eventId: selectedEvent.id,
+                                                                    message: 'Network error while promoting.',
+                                                                    results: [],
+                                                                });
+                                                            } finally {
+                                                                setPromoteBusy(false);
+                                                            }
+                                                        }}
+                                                        className="px-3 py-1.5 bg-white text-black text-[8px] font-bold uppercase tracking-wider disabled:opacity-40"
+                                                    >
+                                                        {promoteBusy ? 'Sending…' : 'Send promotion'}
+                                                    </button>
+                                                    {promoteResult && promoteResult.eventId === selectedEvent.id ? (
+                                                        <div className="space-y-2">
+                                                            <p className="text-[12px] text-white/80 leading-relaxed">{promoteResult.message}</p>
+                                                            {promoteResult.results.length > 0 ? (
+                                                                <ul className="space-y-1 max-h-48 overflow-y-auto">
+                                                                    {promoteResult.results.map((row) => (
+                                                                        <li
+                                                                            key={row.email}
+                                                                            className="flex items-start justify-between gap-3 text-[11px] font-mono"
+                                                                        >
+                                                                            <span className="text-white/70 break-all">{row.email}</span>
+                                                                            <span className={row.ok ? 'text-emerald-400 shrink-0' : 'text-red-400 shrink-0'}>
+                                                                                {row.ok ? 'Sent' : row.error || 'Failed'}
+                                                                            </span>
+                                                                        </li>
+                                                                    ))}
+                                                                </ul>
+                                                            ) : null}
+                                                        </div>
+                                                    ) : null}
+                                                </section>
+                                            ) : null}
 
                                             {selectedInsights ? (
                                                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">

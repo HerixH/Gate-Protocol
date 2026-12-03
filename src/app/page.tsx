@@ -19,6 +19,7 @@ import { StellarPayPanel } from '@/components/StellarPayPanel';
 import { EventLocationField } from '@/components/EventLocationField';
 import { DatetimePickerField } from '@/components/DatetimePickerField';
 import { EventsNearMe } from '@/components/EventsNearMe';
+import { AttendeeDiscover } from '@/components/AttendeeDiscover';
 import { connectFreighter } from '@/lib/stellar-freighter-pay';
 import { readStellarAddress } from '@/lib/stellar-session';
 import {
@@ -1025,6 +1026,26 @@ function HomeContent() {
       if (regEmail) body.email = regEmail;
       const stellar = readStellarAddress();
       if (stellar) body.stellarAddress = stellar;
+      const gateRes = await fetch('/api/v1/attendance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code,
+          wallet: address || undefined,
+          email: regEmail,
+          eventId: ev?.id,
+        }),
+      });
+      const gatePreview = await gateRes.json().catch(() => ({}));
+      if (!gateRes.ok || gatePreview?.security?.severity === 'block') {
+        const msg =
+          gatePreview?.security?.message ||
+          gatePreview?.error ||
+          'Check-in was blocked by security review.';
+        setScannerStatus(msg);
+        showWalletToast(msg);
+        return;
+      }
       const res = await fetch('/api/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -2730,6 +2751,12 @@ function HomeContent() {
             </div>
 
             <div className="space-y-4">
+              <AttendeeDiscover
+                onSelect={(eventId) => {
+                  const match = events.find((event) => event.id === eventId);
+                  if (match) setSelectedEvent(match);
+                }}
+              />
               <div className="flex items-center justify-between">
                 <p className="text-[10px] uppercase tracking-[0.3em] font-black text-white">Live Events</p>
                 <span className="text-[9px] font-mono text-white/70 tracking-widest">
@@ -4189,7 +4216,7 @@ function HomeContent() {
         <div className="max-w-[1400px] mx-auto px-5 sm:px-6 lg:px-12 py-6 flex flex-col items-center gap-4">
           <nav
             aria-label="Footer"
-            className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2.5 sm:gap-x-0 sm:gap-y-2"
+            className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2.5"
           >
             {[
               { label: 'About', href: '/about' },
@@ -4197,21 +4224,15 @@ function HomeContent() {
               { label: 'Developer', href: '/developer' },
               { label: 'Terms', href: '/terms' },
               { label: 'Privacy', href: '/privacy' },
-            ].map((link, i, arr) => (
-              <span key={link.label} className="inline-flex items-center">
-                <Link
-                  href={link.href}
-                  onClick={(e) => e.stopPropagation()}
-                  className="text-[9px] tracking-[0.18em] sm:tracking-[0.28em] uppercase text-white/40 hover:text-white transition-colors font-bold whitespace-nowrap"
-                >
-                  {link.label}
-                </Link>
-                {i < arr.length - 1 ? (
-                  <span className="hidden sm:inline text-white/15 text-[10px] mx-3.5 select-none" aria-hidden>
-                    |
-                  </span>
-                ) : null}
-              </span>
+            ].map((link) => (
+              <Link
+                key={link.label}
+                href={link.href}
+                onClick={(e) => e.stopPropagation()}
+                className="text-[9px] tracking-[0.18em] sm:tracking-[0.28em] uppercase text-white/40 hover:text-white transition-colors font-bold whitespace-nowrap"
+              >
+                {link.label}
+              </Link>
             ))}
           </nav>
 

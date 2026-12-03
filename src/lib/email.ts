@@ -7,7 +7,7 @@ const RESEND_URL = 'https://api.resend.com/emails';
 /** CID for inline QR PNG — email clients block `data:` URLs; Resend maps this to `<img src="cid:…">`. */
 const CHECKIN_QR_CONTENT_ID = 'gate-protocol-checkin-qr';
 
-const DEFAULT_FROM = 'Gate Protocol <onboarding@resend.dev>';
+const DEFAULT_FROM = 'Gate Protocol <noreply@gateprotocol.xyz>';
 
 /** Colors aligned with `globals.css` (dark UI). */
 const C = {
@@ -592,6 +592,64 @@ ${bulletproofButtonHref(link, 'Open event page')}
     if (!res.ok) {
         const err = typeof body?.message === 'string' ? body.message : JSON.stringify(body);
         console.error('[email] Resend error:', res.status, err);
+        return { ok: false, error: err };
+    }
+    return { ok: true };
+}
+
+/** Invite someone who already checked in to an earlier event. */
+export async function sendEventPromotionEmail(opts: {
+    to: string;
+    event: Event;
+    message?: string;
+}): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
+    const key = process.env.RESEND_API_KEY?.trim();
+    const from = process.env.EMAIL_FROM?.trim() || DEFAULT_FROM;
+    const { to, event } = opts;
+    const note = opts.message?.trim() ?? '';
+    const link = `${appOrigin()}/?event=${encodeURIComponent(event.id)}`;
+    const subject = `You're invited to ${event.name}`;
+    const text = [
+        `You're invited to ${event.name}.`,
+        '',
+        note,
+        '',
+        `When: ${formatEventWhen(event)}`,
+        event.location ? `Where: ${event.location}` : '',
+        '',
+        link,
+        '',
+        `— ${brandName()}`,
+    ]
+        .filter((line) => line !== '')
+        .join('\n');
+    const html = emailShell({
+        preheader: note || `You're invited to ${event.name}`,
+        innerHtml: `
+<p style="margin:0 0 16px;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:17px;line-height:1.55;color:${C.text};">
+  You're invited to <strong style="color:${C.white};">${escapeHtml(event.name)}</strong>.
+</p>
+${note ? `<p style="margin:0 0 16px;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:17px;line-height:1.55;color:${C.text};">${escapeHtml(note)}</p>` : ''}
+${detailRow('When', formatEventWhen(event))}
+${event.location ? detailRow('Where', event.location) : ''}
+${bulletproofButtonHref(link, 'Accept invitation')}`,
+    });
+    if (!key) {
+        console.warn('[email] RESEND_API_KEY not set; skipping promotion to', to);
+        return { ok: false, skipped: true };
+    }
+    const res = await fetch(RESEND_URL, {
+        method: 'POST',
+        headers: {
+            Authorization: `Bearer ${key}`,
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ from, to: [to], subject, html, text }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+        const err = typeof body?.message === 'string' ? body.message : JSON.stringify(body);
+        console.error('[email] Resend error (promotion):', res.status, err);
         return { ok: false, error: err };
     }
     return { ok: true };
