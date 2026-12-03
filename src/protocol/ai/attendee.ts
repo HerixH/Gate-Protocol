@@ -25,7 +25,7 @@ export const attendeeAi = {
                     rails: ticket?.rails ?? ['free'],
                     plan: open
                         ? ticket && ticket.priceUsdc > 0
-                            ? 'Pay with Freighter or Stepay, then keep the QR for check-in.'
+                            ? 'Pay with Freighter or Mobile money, then keep the QR for check-in.'
                             : 'Register free, then scan the event QR at the door.'
                         : 'Waitlist only — this event is at capacity.',
                 };

@@ -59,7 +59,7 @@ export default function About() {
                         <p>
                             GATE Protocol is a decentralised attendance verification system built on{' '}
                             <span className="text-white/90 font-medium">Stellar</span>. Organisers run events,
-                            check-ins, and ticketing in one place, with Stellar and Stepay checkout.
+                            check-ins, and ticketing in one place, with Stellar and Pay with Mobile money.
                         </p>
                         <p>
                             Unlike traditional ticketing systems that rely on centralised databases, GATE Protocol uses
@@ -110,8 +110,8 @@ export default function About() {
                         <div>
                             <h2 className="text-lg font-black tracking-tight text-white mb-3 uppercase">Unified payments</h2>
                             <p>
-                                One ticket price. Hosts enable Stellar and Stepay for checkout, and guests pay with
-                                Freighter or Stepay during sign-up.
+                                One ticket price. Hosts enable Stellar and Pay with Mobile money, and guests pay with
+                                Freighter or Mobile money during sign-up.
                             </p>
                         </div>
 

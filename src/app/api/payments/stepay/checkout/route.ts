@@ -16,7 +16,7 @@ function ticketPrice(ev: { ticketPriceUsdc?: number }): number {
 export async function POST(request: Request) {
     if (!stepayConfigured()) {
         return NextResponse.json(
-            { error: 'Pay with Stepay is not configured. Set STEPAY_API_KEY on the server.' },
+            { error: 'Pay with Mobile money is not configured. Set STEPAY_API_KEY on the server.' },
             { status: 503 }
         );
     }
@@ -40,7 +40,7 @@ export async function POST(request: Request) {
 
     if (!eventId) return NextResponse.json({ error: 'Event ID is required' }, { status: 400 });
     if (!email || !EMAIL_RE.test(email)) {
-        return NextResponse.json({ error: 'A valid email is required for Stepay checkout.' }, { status: 400 });
+        return NextResponse.json({ error: 'A valid email is required for Mobile money checkout.' }, { status: 400 });
     }
     if (!name) {
         return NextResponse.json({ error: 'Name is required.' }, { status: 400 });
@@ -53,14 +53,14 @@ export async function POST(request: Request) {
     }
     if (!eventAcceptsStepay(ev)) {
         return NextResponse.json(
-            { error: 'This event is not accepting Stepay payments.' },
+            { error: 'This event is not accepting Mobile money payments.' },
             { status: 400 }
         );
     }
 
     const price = ticketPrice(ev);
     if (price <= 0) {
-        return NextResponse.json({ error: 'This event is free — register without Stepay.' }, { status: 400 });
+        return NextResponse.json({ error: 'This event is free — register without Mobile money.' }, { status: 400 });
     }
 
     if (wallet && (await isRegistered(ev.id, wallet))) {

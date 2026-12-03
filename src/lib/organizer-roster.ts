@@ -51,7 +51,7 @@ export function registrationPayLabel(r: OrganizerRegRow, ticketPriceUsdc: number
     if (st === 'paid_stellar') {
         const stepay = (r.paymentReference ?? '').startsWith('stepay:');
         const tx = r.paymentTxHash?.trim();
-        const label = stepay ? 'Stepay' : 'Stellar';
+        const label = stepay ? 'Mobile money' : 'Stellar';
         return tx && tx.length > 14 && !tx.startsWith('stepay:')
             ? `Paid · ${label} · ${tx.slice(0, 8)}…`
             : `Paid · ${label}`;
@@ -77,7 +77,7 @@ export function registrationPayBadge(
     if (st === 'paid_crypto') return { tone: 'paid', label: 'Paid · Base' };
     if (st === 'paid_stellar') {
         const stepay = (r.paymentReference ?? '').startsWith('stepay:');
-        return { tone: 'paid', label: stepay ? 'Paid · Stepay' : 'Paid · Stellar' };
+        return { tone: 'paid', label: stepay ? 'Paid · Mobile money' : 'Paid · Stellar' };
     }
     if (st === 'paid_mobile') return { tone: 'paid', label: 'Paid · Mobile' };
     if (st === 'pending_mobile') return { tone: 'pending', label: 'Awaiting MoMo' };

@@ -1194,7 +1194,7 @@ function OrganizerDashboardInner() {
                                                     Rails:{' '}
                                                     {[
                                                         eventAcceptsStellar(selectedEvent) ? 'Stellar' : null,
-                                                        eventAcceptsStepay(selectedEvent) ? 'Stepay' : null,
+                                                        eventAcceptsStepay(selectedEvent) ? 'Mobile money' : null,
                                                     ]
                                                         .filter(Boolean)
                                                         .join(' · ') || 'none'}

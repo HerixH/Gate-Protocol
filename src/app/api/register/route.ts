@@ -91,11 +91,11 @@ async function resolvePaidTicketOpts(
     if (eventAcceptsUsdc(ev)) allowed.push('crypto on Base (0x… tx after wallet pay)');
     if (eventAcceptsStellar(ev))
         allowed.push('crypto on Stellar (wallet pay or 64-char tx hash)');
-    if (eventAcceptsStepay(ev)) allowed.push('Pay with Stepay');
+    if (eventAcceptsStepay(ev)) allowed.push('Pay with Mobile money');
     if (mobileRef.length >= 4) {
         return {
             ok: false,
-            error: 'Mobile money registration is removed. Pay with Stellar or Stepay.',
+            error: 'Pay with Stellar or Mobile money.',
             status: 400,
         };
     }

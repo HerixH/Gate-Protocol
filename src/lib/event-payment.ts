@@ -47,7 +47,7 @@ export function validateEventPaymentConfig(
     if (!stellarOk && !stepayOk) {
         return {
             ok: false,
-            error: 'Paid events must enable Stellar and/or Stepay checkout.',
+            error: 'Paid events must enable Stellar and/or Pay with Mobile money.',
         };
     }
     return { ok: true };
@@ -69,7 +69,7 @@ export function formatEventTicketSummary(
     if (!(Number.isFinite(price) && price > 0)) return 'Free';
     const rails: string[] = [];
     if (eventAcceptsStellar(ev)) rails.push('Stellar');
-    if (eventAcceptsStepay(ev)) rails.push('Stepay');
+    if (eventAcceptsStepay(ev)) rails.push('Mobile money');
     return rails.length ? `Ticket ${price} · ${rails.join(' · ')}` : `Ticket ${price}`;
 }
 
@@ -85,7 +85,7 @@ export function isPendingMobileRegistration(status?: string | null): boolean {
 export function registrationPaymentLabel(status?: string | null): string {
     const st = (status ?? '').trim().toLowerCase();
     if (st === 'paid_crypto') return 'Crypto (Base)';
-    if (st === 'paid_stellar') return 'Crypto (Stellar / Stepay)';
+    if (st === 'paid_stellar') return 'Crypto (Stellar / Mobile money)';
     if (st === 'paid_mobile') return 'Legacy payment';
     if (st === 'pending_mobile') return 'Legacy payment (unpaid)';
     if (st === 'rejected_mobile') return 'Legacy payment (rejected)';

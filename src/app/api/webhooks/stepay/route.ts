@@ -32,7 +32,7 @@ function paymentExplorerUrl(txHash: string): string | null {
  */
 export async function POST(request: Request) {
     if (!stepayConfigured()) {
-        return NextResponse.json({ error: 'Stepay not configured' }, { status: 503 });
+        return NextResponse.json({ error: 'Pay with Mobile money is not configured' }, { status: 503 });
     }
 
     const rawBody = await request.text();
@@ -125,7 +125,7 @@ export async function POST(request: Request) {
             event: ev,
             attendeeName: name || null,
             ticketPriceUsdc: Number.isFinite(price) && price > 0 ? price : undefined,
-            paymentLabel: 'Stepay (USDC on Stellar)',
+            paymentLabel: 'Mobile money',
             paymentTxHash: paymentTx.startsWith('stepay:') ? null : paymentTx,
             paymentExplorerUrl: explorer,
             paymentVerified: true,

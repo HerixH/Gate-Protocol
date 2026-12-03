@@ -39,11 +39,11 @@ export async function createStepayCheckout(
     input: StepayCheckoutCreateInput
 ): Promise<{ ok: true; checkout: StepayCheckout } | { ok: false; error: string }> {
     const key = process.env.STEPAY_API_KEY?.trim();
-    if (!key) return { ok: false, error: 'Stepay is not configured (STEPAY_API_KEY).' };
+    if (!key) return { ok: false, error: 'Pay with Mobile money is not configured (STEPAY_API_KEY).' };
 
     const amount = Number(input.amount);
     if (!Number.isFinite(amount) || amount < 1) {
-        return { ok: false, error: 'Stepay checkout amount must be at least 1 USDC.' };
+        return { ok: false, error: 'Mobile money checkout amount must be at least 1 USDC.' };
     }
 
     try {
@@ -68,14 +68,14 @@ export async function createStepayCheckout(
         });
         const data = (await res.json().catch(() => ({}))) as StepayCheckout & { error?: string };
         if (!res.ok) {
-            return { ok: false, error: data.error || `Stepay checkout failed (${res.status})` };
+            return { ok: false, error: data.error || `Mobile money checkout failed (${res.status})` };
         }
         if (!data.checkout_url || !data.id) {
-            return { ok: false, error: 'Stepay returned an incomplete checkout.' };
+            return { ok: false, error: 'Mobile money checkout was incomplete.' };
         }
         return { ok: true, checkout: data };
     } catch (e) {
-        return { ok: false, error: e instanceof Error ? e.message : 'Stepay request failed' };
+        return { ok: false, error: e instanceof Error ? e.message : 'Mobile money request failed' };
     }
 }
 

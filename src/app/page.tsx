@@ -1480,7 +1480,7 @@ function HomeContent() {
     };
 
     if (stepay === 'cancel') {
-      showWalletToast('Stepay checkout cancelled.');
+      showWalletToast('Mobile money checkout cancelled.');
       clearStepayParams();
       return;
     }
@@ -1509,7 +1509,7 @@ function HomeContent() {
       if (name) setNormalSignupName(name);
     }
 
-    showWalletToast('Confirming Stepay payment…');
+    showWalletToast('Confirming Mobile money payment…');
 
     let cancelled = false;
     const confirmRegistration = async () => {
@@ -1634,7 +1634,7 @@ function HomeContent() {
       const st = (r.paymentStatus ?? 'none').toLowerCase();
       if (st === 'paid_crypto') return 'USDC';
       if (st === 'paid_stellar') {
-        return (r.paymentReference ?? '').startsWith('stepay:') ? 'Stepay' : 'Stellar';
+        return (r.paymentReference ?? '').startsWith('stepay:') ? 'Mobile money' : 'Stellar';
       }
       if (st === 'paid_mobile') return 'Mobile';
       return 'Unpaid';
@@ -1721,7 +1721,7 @@ function HomeContent() {
       if (st === 'paid_stellar') {
         const stepay = (r.paymentReference ?? '').startsWith('stepay:');
         const tx = r.paymentTxHash?.trim();
-        const label = stepay ? 'Stepay' : 'Stellar';
+        const label = stepay ? 'Mobile money' : 'Stellar';
         return tx && tx.length > 14 && !tx.startsWith('stepay:')
           ? `Paid · ${label} · ${tx.slice(0, 8)}…`
           : `Paid · ${label}`;
@@ -2034,7 +2034,7 @@ function HomeContent() {
                           ? null
                           : paid
                             ? st === 'paid_stellar' && (reg?.paymentReference ?? '').startsWith('stepay:')
-                              ? 'Paid · Stepay'
+                              ? 'Paid · Mobile money'
                               : st === 'paid_stellar'
                                 ? 'Paid · Stellar'
                                 : st === 'paid_mobile'
@@ -2147,7 +2147,7 @@ function HomeContent() {
                                 {(() => {
                                   const st = (r.paymentStatus ?? 'none').toLowerCase();
                                   if (st === 'paid_stellar' && (r.paymentReference ?? '').startsWith('stepay:'))
-                                    return 'Paid · Stepay';
+                                    return 'Paid · Mobile money';
                                   if (st === 'paid_stellar') return 'Paid · Stellar';
                                   if (st === 'paid_crypto') return 'Paid · Base';
                                   if (st === 'paid_mobile') return 'Paid · Mobile';
@@ -2209,13 +2209,13 @@ function HomeContent() {
       return;
     }
     if (useStepay && !useStellar) {
-      showWalletToast('Use Pay with Stepay to complete payment.');
+      showWalletToast('Use Pay with Mobile money to complete payment.');
       return;
     }
     if (useStellar && !stellarPayTxHash.trim()) {
       showWalletToast(
         useStepay
-          ? 'Pay with Freighter (Stellar) first, then register — or use Stepay below.'
+          ? 'Pay with Freighter (Stellar) first, then register — or use Mobile money below.'
           : 'Pay with Freighter (Stellar) first, then register.'
       );
       return;
@@ -2306,19 +2306,19 @@ function HomeContent() {
       const stellarOk = eventAcceptsStellar(selectedEvent);
       const stepayOk = eventAcceptsStepay(selectedEvent) && stepayEnabled;
       if (stepayOk && !stellarOk) {
-        showWalletToast('Use Pay with Stepay below to complete payment in-app.');
+        showWalletToast('Use Pay with Mobile money below to complete payment.');
         return;
       }
       if (!stellarOk && !stepayOk) {
         showWalletToast(
-          'This event has no email payment rail enabled. Ask the host to turn on Stellar or Stepay.'
+          'This event has no email payment rail enabled. Ask the host to turn on Stellar or Mobile money.'
         );
         return;
       }
       if (stellarOk && !stellarPayTxHash.trim()) {
         showWalletToast(
           stepayOk
-            ? 'Pay with Freighter (Stellar) below, then tap Register — or use Stepay.'
+            ? 'Pay with Freighter (Stellar) below, then tap Register — or use Mobile money.'
             : 'Pay with Freighter (Stellar) below, then tap Register.'
         );
         return;
@@ -3162,7 +3162,7 @@ function HomeContent() {
                             className="mt-0.5 accent-emerald-400"
                           />
                           <span className="text-[10px] text-white/70">
-                            Accept <strong className="text-emerald-300">Stepay</strong>
+                            Accept <strong className="text-emerald-300">Mobile money</strong>
                           </span>
                         </label>
                       </div>
@@ -3348,7 +3348,7 @@ function HomeContent() {
                       )}
                       {eventAcceptsStepay(selectedEvent) && (
                         <li>
-                          <span className="text-emerald-300/90 font-bold">Stepay</span>: in-app checkout via stepay.pro.
+                          <span className="text-emerald-300/90 font-bold">Mobile money</span>: pay in-app, then return here.
                         </li>
                       )}
                       {!eventAcceptsStellar(selectedEvent) && !eventAcceptsStepay(selectedEvent) ? (
@@ -3674,7 +3674,7 @@ function HomeContent() {
                             eventAcceptsStepay(selectedEvent) &&
                             stepayEnabled ? (
                               <span className="block mt-2 text-emerald-300/90">
-                                Or pay in-app with Stepay after entering your details.
+                                Or pay with Mobile money after entering your details.
                               </span>
                             ) : null}
                           </p>

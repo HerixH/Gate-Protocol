@@ -234,7 +234,7 @@ export function CreateEventWizard({
                 form.ticketAcceptStellar !== true &&
                 form.ticketAcceptStepay !== true
             ) {
-                return 'Enable Stellar and/or Stepay for a paid ticket.';
+                return 'Enable Stellar and/or Pay with Mobile money for a paid ticket.';
             }
             return null;
         }
@@ -670,8 +670,8 @@ export function CreateEventWizard({
                                                 className="mt-1 accent-emerald-400"
                                             />
                                             <span className="text-[10px] text-white/70">
-                                                <span className="text-emerald-300 font-bold">Stepay</span> — in-app
-                                                checkout via stepay.pro
+                                                <span className="text-emerald-300 font-bold">Pay with Mobile money</span> — in-app
+                                                checkout
                                             </span>
                                         </label>
                                     </div>

@@ -27,7 +27,7 @@ export const organizerAi = {
                 hints.push('Capacity is nearly full.');
             }
             if (price > 0 && !event.ticketAcceptStellar && !event.ticketAcceptStepay) {
-                hints.push('Enable Stellar or Stepay so guests can pay.');
+                hints.push('Enable Stellar or Mobile money so guests can pay.');
             }
             if (!hints.length) hints.push('Event setup looks ready to publish.');
             return {

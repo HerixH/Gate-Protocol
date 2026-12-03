@@ -316,7 +316,7 @@ export function OrganizerManageModal({
                                                 Checkout rails — same ticket
                                             </p>
                                             <p className="text-[8px] text-white/35 font-mono">
-                                                One ticket amount. Enable Stellar and/or Stepay.
+                                                One ticket amount. Enable Stellar and/or Pay with Mobile money.
                                             </p>
                                             <label className="flex gap-2 cursor-pointer text-[10px] text-white/70">
                                                 <input
@@ -346,7 +346,7 @@ export function OrganizerManageModal({
                                                     }
                                                     className="accent-emerald-400"
                                                 />
-                                                Stepay — in-app checkout
+                                                Pay with Mobile money — in-app checkout
                                             </label>
                                         </div>
                                     );

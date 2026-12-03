@@ -62,12 +62,12 @@ export function StepayPayButton({
                     setError('Already registered — use Connect with email to verify.');
                     return;
                 }
-                setError(typeof data.error === 'string' ? data.error : 'Could not start Stepay checkout.');
+                setError(typeof data.error === 'string' ? data.error : 'Could not start Mobile money checkout.');
                 return;
             }
             const url = typeof data.checkoutUrl === 'string' ? data.checkoutUrl : '';
             if (!url) {
-                setError('Stepay did not return a checkout URL.');
+                setError('Mobile money checkout did not return a payment link.');
                 return;
             }
             // Persist identity so return redirect can show "registered" before/without webhook race.
@@ -92,7 +92,7 @@ export function StepayPayButton({
             }
             window.location.href = url;
         } catch {
-            setError('Network error starting Stepay.');
+            setError('Network error starting Mobile money checkout.');
         } finally {
             setBusy(false);
         }
@@ -101,20 +101,12 @@ export function StepayPayButton({
     return (
         <div className="space-y-2 border border-emerald-500/25 bg-emerald-500/[0.06] p-3">
             <p className="text-[8px] uppercase tracking-widest text-emerald-300/90 font-black">
-                Pay with Stepay
+                Pay with Mobile money
             </p>
             <p className="text-[10px] text-white/55 leading-relaxed">
                 Pay{' '}
-                <span className="text-white font-bold">{amountUsdc} USDC</span> in-app via{' '}
-                <a
-                    href="https://stepay.pro/"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-emerald-300/90 underline underline-offset-2"
-                >
-                    Stepay
-                </a>
-                . You return here after payment; registration completes automatically.
+                <span className="text-white font-bold">{amountUsdc} USDC</span> with mobile money.
+                You return here after payment; registration completes automatically.
             </p>
             {error ? (
                 <p className="text-[9px] text-red-400 font-bold uppercase tracking-widest">{error}</p>
@@ -125,7 +117,7 @@ export function StepayPayButton({
                 onClick={() => void startCheckout()}
                 className="w-full py-3 bg-emerald-400 text-black text-[9px] font-black uppercase tracking-widest hover:bg-emerald-300 disabled:opacity-50"
             >
-                {busy ? 'Opening Stepay…' : `Pay ${amountUsdc} USDC with Stepay`}
+                {busy ? 'Opening checkout…' : `Pay ${amountUsdc} USDC with Mobile money`}
             </button>
         </div>
     );
