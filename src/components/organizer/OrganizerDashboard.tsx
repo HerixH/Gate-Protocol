@@ -938,6 +938,10 @@ function OrganizerDashboardInner() {
                                                         <ActionBtn
                                                             disabled={promoteBusy}
                                                             onClick={async () => {
+                                                                if (promoteOpen) {
+                                                                    setPromoteOpen(false);
+                                                                    return;
+                                                                }
                                                                 setPromoteOpen(true);
                                                                 setPromoteResult(null);
                                                                 if (promoteChoices) return;
@@ -1003,9 +1007,18 @@ function OrganizerDashboardInner() {
 
                                             {promoteOpen ? (
                                                 <section className="border border-white/15 bg-white/[0.03] p-4 space-y-3">
-                                                    <p className="text-[8px] uppercase tracking-widest text-white/45 font-bold">
-                                                        Promotion
-                                                    </p>
+                                                    <div className="flex items-center justify-between gap-3">
+                                                        <p className="text-[8px] uppercase tracking-widest text-white/45 font-bold">
+                                                            Promotion
+                                                        </p>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setPromoteOpen(false)}
+                                                            className="text-[8px] uppercase tracking-widest text-white/50 hover:text-white"
+                                                        >
+                                                            Close
+                                                        </button>
+                                                    </div>
                                                     <p className="text-[11px] text-white/55 leading-relaxed">
                                                         Sends to people who attended or verified at any event in the country or VIP community you pick.
                                                         {selectedEvent.isVip ? ' This event is VIP, so a VIP community is a direct match.' : ''}
