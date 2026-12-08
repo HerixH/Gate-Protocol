@@ -639,14 +639,18 @@ function OrganizerDashboardInner() {
                         </div>
                     ) : (
                         <>
-                            <div className="flex flex-wrap items-center justify-between gap-3 text-[9px] font-mono text-white/50 border-l-2 border-l-blue-400/70 bg-white/[0.02] pl-4 pr-4 py-3">
-                                <span className="min-w-0 truncate">
-                                    {sessionWallet
-                                        ? `Wallet ${sessionWallet.slice(0, 6)}…${sessionWallet.slice(-4)}`
-                                        : ''}
-                                    {sessionWallet && organizerSessionEmail ? ' · ' : ''}
-                                    {organizerSessionEmail ? organizerSessionEmail : ''}
-                                </span>
+                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border border-white/10 bg-white/[0.03] px-4 py-3">
+                                <div className="min-w-0 space-y-1">
+                                    <p className="text-[11px] uppercase tracking-[0.18em] text-white/40 font-bold">Signed in</p>
+                                    <p className="text-sm text-white truncate">
+                                        {organizerSessionEmail || (sessionWallet ? `${sessionWallet.slice(0, 6)}…${sessionWallet.slice(-4)}` : 'Host')}
+                                    </p>
+                                    {stellarAddress ? (
+                                        <p className="text-[12px] font-mono text-violet-200">
+                                            Stellar {stellarAddress.slice(0, 4)}…{stellarAddress.slice(-4)}
+                                        </p>
+                                    ) : null}
+                                </div>
                                 <div className="flex flex-wrap gap-2">
                                     {isConnected && address && !sessionWallet ? (
                                         <button
@@ -670,7 +674,7 @@ function OrganizerDashboardInner() {
                                                     setAuthBusy(false);
                                                 }
                                             }}
-                                            className="text-[8px] uppercase tracking-widest border border-blue-500/30 px-2 py-1 text-blue-300/90 hover:text-blue-200"
+                                            className="min-h-10 px-3 text-[11px] uppercase tracking-widest border border-blue-500/30 text-blue-200 hover:text-white"
                                         >
                                             Sign wallet
                                         </button>
@@ -678,7 +682,7 @@ function OrganizerDashboardInner() {
                                     <button
                                         type="button"
                                         onClick={() => clearEmailSession()}
-                                        className="text-[8px] uppercase tracking-widest border border-white/15 px-2 py-1 hover:text-white"
+                                        className="min-h-10 px-3 text-[11px] uppercase tracking-widest border border-white/20 text-white/70 hover:text-white"
                                     >
                                         Sign out
                                     </button>
@@ -703,7 +707,7 @@ function OrganizerDashboardInner() {
                             ) : null}
 
                             {events.length > 0 ? (
-                            <div className="flex flex-wrap items-stretch gap-0 border border-white/10 divide-x divide-white/10 overflow-x-auto">
+                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
                                 {[
                                     { label: 'Events', value: totals.events },
                                     { label: 'Registrations', value: totals.registrations },
@@ -716,18 +720,18 @@ function OrganizerDashboardInner() {
                                     {
                                         label: 'Est. revenue',
                                         value: totals.revenue > 0 ? totals.revenue : '—',
-                                        sub: totals.revenue > 0 ? 'paid × price' : 'free / unpaid',
+                                        sub: totals.revenue > 0 ? 'From paid tickets' : 'No paid tickets yet',
                                     },
                                 ].map((s) => (
-                                    <div key={s.label} className="min-w-[7.5rem] flex-1 px-4 py-3.5">
-                                        <p className="text-[8px] uppercase tracking-widest text-white/35 font-bold">
+                                    <div key={s.label} className="border border-white/10 bg-white/[0.03] px-4 py-4">
+                                        <p className="text-[11px] uppercase tracking-[0.16em] text-white/45 font-bold">
                                             {s.label}
                                         </p>
-                                        <p className="text-2xl font-black text-white mt-1 tabular-nums tracking-tight">
+                                        <p className="text-3xl font-black text-white mt-2 tabular-nums tracking-tight">
                                             {s.value}
                                         </p>
                                         {'sub' in s && s.sub ? (
-                                            <p className="text-[8px] text-amber-400/80 mt-0.5">{s.sub}</p>
+                                            <p className="text-[12px] text-white/45 mt-1">{s.sub}</p>
                                         ) : null}
                                     </div>
                                 ))}
@@ -736,11 +740,11 @@ function OrganizerDashboardInner() {
                             ) : null}
 
                             {events.length > 0 && aiHints.length > 0 ? (
-                                <section aria-label="Organizer AI" className="border border-white/10 bg-white/[0.02] p-4 space-y-2">
-                                    <p className="text-[8px] uppercase tracking-widest text-white/40 font-bold">Organizer AI</p>
-                                    <ul className="space-y-1">
+                                <section aria-label="Organizer AI" className="border border-white/10 bg-white/[0.03] p-4 sm:p-5 space-y-3">
+                                    <p className="text-[11px] uppercase tracking-[0.18em] text-white/45 font-bold">Suggestions</p>
+                                    <ul className="space-y-2">
                                         {aiHints.map((hint) => (
-                                            <li key={hint} className="text-[11px] text-white/70 leading-relaxed">
+                                            <li key={hint} className="text-[13px] text-white/75 leading-relaxed">
                                                 {hint}
                                             </li>
                                         ))}
@@ -759,7 +763,7 @@ function OrganizerDashboardInner() {
                                             key={f}
                                             type="button"
                                             onClick={() => setStatusFilter(f)}
-                                            className={`px-3 py-1.5 text-[8px] font-black uppercase tracking-widest border transition-colors ${
+                                            className={`min-h-10 px-3 text-[11px] font-black uppercase tracking-widest border transition-colors ${
                                                 statusFilter === f
                                                     ? 'bg-blue-500 text-white border-blue-500'
                                                     : 'border-white/15 text-white/45 hover:text-white hover:border-white/30'
@@ -774,7 +778,7 @@ function OrganizerDashboardInner() {
                                     value={eventSearch}
                                     onChange={(e) => setEventSearch(e.target.value)}
                                     placeholder="Search by name, place, id…"
-                                    className="w-full sm:w-64 bg-white/[0.04] border border-white/10 px-3 py-2 text-white text-[11px] font-mono placeholder:text-white/25 focus:outline-none focus:border-blue-400/40"
+                                    className="w-full sm:w-72 min-h-10 bg-white/[0.04] border border-white/10 px-3 text-white text-sm placeholder:text-white/30 focus:outline-none focus:border-blue-400/40"
                                 />
                             </div>
 
