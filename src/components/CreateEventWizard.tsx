@@ -78,6 +78,7 @@ type Props = {
     form: CreateEventFormState;
     setForm: Dispatch<SetStateAction<CreateEventFormState>>;
     address?: string | null;
+    stellarAddress?: string | null;
     hostAuth: HostAuthHandlers;
     creating: boolean;
     createError: string;
@@ -94,6 +95,7 @@ export function CreateEventWizard({
     form,
     setForm,
     address,
+    stellarAddress,
     hostAuth,
     creating,
     createError,
@@ -529,7 +531,11 @@ export function CreateEventWizard({
                                                 </button>
                                             </div>
                                         )}
-                                        {!address && hostAuth.onConnectWallet && (
+                                        {!address && stellarAddress ? (
+                                            <p className="w-full py-2.5 border border-violet-400/40 bg-violet-500/10 text-[8px] font-bold uppercase tracking-widest text-violet-200 text-center">
+                                                Stellar connected · {stellarAddress.slice(0, 4)}…{stellarAddress.slice(-4)}
+                                            </p>
+                                        ) : !address && hostAuth.onConnectWallet ? (
                                             <button
                                                 type="button"
                                                 onClick={() => hostAuth.onConnectWallet?.()}
@@ -537,7 +543,7 @@ export function CreateEventWizard({
                                             >
                                                 Or connect Freighter (Stellar)
                                             </button>
-                                        )}
+                                        ) : null}
                                     </div>
                                 )}
                                 {hostVerified && (

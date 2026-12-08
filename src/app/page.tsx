@@ -2935,6 +2935,7 @@ function HomeContent() {
                 form={form}
                 setForm={setForm}
                 address={address}
+                stellarAddress={stellarAddress}
                 hostAuth={{
                   signedIn: hostSignedIn,
                   sessionEmail: organizerSessionEmail,
@@ -3448,22 +3449,25 @@ function HomeContent() {
                           </div>
                         </div>
                       ) : (
-                        <form onSubmit={handleRegisterNormal} className="space-y-3 p-3 border border-white/10 bg-white/[0.02]">
-                          <p className="text-[8px] tracking-[0.25em] uppercase text-white/50 font-bold">Sign up with email</p>
-                          <div className="space-y-1">
-                            <label className="text-[8px] tracking-[0.2em] uppercase text-white/40 block">Email *</label>
+                        <form onSubmit={handleRegisterNormal} className="space-y-4 p-4 border border-white/10 bg-white/[0.02]">
+                          <div>
+                            <p className="text-[11px] tracking-[0.22em] uppercase text-white/70 font-black">Sign up with email</p>
+                            <p className="mt-1 text-[13px] text-white/45 leading-snug">Your name and email are used for the ticket.</p>
+                          </div>
+                          <div className="space-y-1.5">
+                            <label className="text-[11px] tracking-[0.16em] uppercase text-white/45 block">Email</label>
                             <input
                               type="email"
                               required
                               value={normalSignupEmail}
                               onChange={e => setNormalSignupEmail(e.target.value)}
                               placeholder="you@example.com"
-                              className="w-full bg-white/[0.04] border border-white/10 px-3 py-2 text-white text-sm font-mono placeholder:text-white/20 focus:outline-none focus:border-white/25"
+                              className="w-full min-h-12 bg-white/[0.04] border border-white/10 px-3 text-white text-sm placeholder:text-white/25 focus:outline-none focus:border-white/30"
                             />
                           </div>
-                          <div className="space-y-1">
-                            <label className="text-[8px] tracking-[0.2em] uppercase text-white/40 block">
-                              First name or organization name *
+                          <div className="space-y-1.5">
+                            <label className="text-[11px] tracking-[0.16em] uppercase text-white/45 block">
+                              Name
                             </label>
                             <input
                               type="text"
@@ -3471,7 +3475,7 @@ function HomeContent() {
                               value={normalSignupName}
                               onChange={e => setNormalSignupName(e.target.value)}
                               placeholder="Jane Doe or Acme Inc."
-                              className="w-full bg-white/[0.04] border border-white/10 px-3 py-2 text-white text-sm font-mono placeholder:text-white/20 focus:outline-none focus:border-white/25"
+                              className="w-full min-h-12 bg-white/[0.04] border border-white/10 px-3 text-white text-sm placeholder:text-white/25 focus:outline-none focus:border-white/30"
                             />
                           </div>
                           {(selectedEvent.ticketPriceUsdc ?? 0) > 0 &&
@@ -3484,6 +3488,18 @@ function HomeContent() {
                                 showWalletToast('Stellar payment confirmed — tap Register.');
                               }}
                             />
+                          ) : null}
+                          {(selectedEvent.ticketPriceUsdc ?? 0) > 0 &&
+                          eventAcceptsStellar(selectedEvent) &&
+                          eventAcceptsStepay(selectedEvent) &&
+                          stepayEnabled ? (
+                            <p className="text-center text-[11px] uppercase tracking-[0.22em] text-white/35">or</p>
+                          ) : null}
+                          {(selectedEvent.ticketPriceUsdc ?? 0) > 0 &&
+                          eventAcceptsStellar(selectedEvent) &&
+                          eventAcceptsStepay(selectedEvent) &&
+                          stepayEnabled ? (
+                            <p className="text-center text-[11px] uppercase tracking-[0.22em] text-white/35">or</p>
                           ) : null}
                           {(selectedEvent.ticketPriceUsdc ?? 0) > 0 &&
                           eventAcceptsStepay(selectedEvent) &&
@@ -3508,12 +3524,12 @@ function HomeContent() {
                             <button
                               type="submit"
                               disabled={registering}
-                              className="w-full py-3 bg-white text-black hover:bg-neutral-200 transition-all font-bold text-[10px] tracking-[0.2em] uppercase disabled:opacity-50"
+                              className="min-h-12 w-full bg-white px-4 text-black hover:bg-neutral-200 transition-all font-black text-[12px] tracking-[0.16em] uppercase disabled:opacity-50"
                             >
                               {registering
                                 ? 'Processing...'
                                 : (selectedEvent.ticketPriceUsdc ?? 0) > 0
-                                  ? 'Register (after Stellar pay)'
+                                  ? 'Register after payment'
                                   : 'Register for Event'}
                             </button>
                           ) : null}
@@ -3527,7 +3543,7 @@ function HomeContent() {
                                 name: normalSignupName || null,
                               })
                             }
-                            className="w-full py-2.5 border border-white/15 text-[9px] font-bold tracking-[0.15em] uppercase text-white/60 hover:bg-white/5 disabled:opacity-50"
+                            className="min-h-12 w-full border border-white/15 text-[12px] font-bold tracking-[0.12em] uppercase text-white/70 hover:bg-white/5 disabled:opacity-50"
                           >
                             Already registered? Connect with email
                           </button>
@@ -3659,31 +3675,21 @@ function HomeContent() {
                           <p className="text-[9px] text-white/25 mt-1">Registration is closed for this event.</p>
                         </div>
                       ) : (
-                        <form
+                          <form
                           onSubmit={handleRegisterBlockchain}
                           className="space-y-4 p-4 border border-white/10 bg-white/[0.02]"
                         >
-                          <p className="text-[9px] tracking-[0.3em] uppercase text-white/50 font-bold">
-                            Register with wallet
-                          </p>
-                          <p className="text-[9px] text-white/35 leading-relaxed">
-                            Connect Freighter, then add how we should list you and your email for confirmations.
-                            {(selectedEvent.ticketPriceUsdc ?? 0) > 0 && eventAcceptsStellar(selectedEvent) ? (
-                              <span className="block mt-2 text-violet-300/90">
-                                This ticket costs {selectedEvent.ticketPriceUsdc} USDC on Stellar.
-                              </span>
-                            ) : null}
-                            {(selectedEvent.ticketPriceUsdc ?? 0) > 0 &&
-                            eventAcceptsStepay(selectedEvent) &&
-                            stepayEnabled ? (
-                              <span className="block mt-2 text-emerald-300/90">
-                                Or pay with Mobile money after entering your details.
-                              </span>
-                            ) : null}
-                          </p>
-                          <div className="space-y-2">
-                            <label className="text-[8px] tracking-[0.2em] uppercase text-white/40 block">
-                              First name or organization name *
+                          <div>
+                            <p className="text-[11px] tracking-[0.22em] uppercase text-white/70 font-black">
+                              Register with wallet
+                            </p>
+                            <p className="mt-1 text-[13px] text-white/45 leading-snug">
+                              Connect Freighter, then add the name and email for your ticket.
+                            </p>
+                          </div>
+                          <div className="space-y-1.5">
+                            <label className="text-[11px] tracking-[0.16em] uppercase text-white/45 block">
+                              Name
                             </label>
                             <input
                               type="text"
@@ -3691,18 +3697,18 @@ function HomeContent() {
                               value={blockchainSignupName}
                               onChange={e => setBlockchainSignupName(e.target.value)}
                               placeholder="Jane Doe or Acme Inc."
-                              className="w-full bg-white/[0.04] border border-white/10 px-4 py-3 text-white text-sm font-mono placeholder:text-white/20 focus:outline-none focus:border-white/25"
+                              className="w-full min-h-12 bg-white/[0.04] border border-white/10 px-3 text-white text-sm placeholder:text-white/25 focus:outline-none focus:border-white/30"
                             />
                           </div>
-                          <div className="space-y-2">
-                            <label className="text-[8px] tracking-[0.2em] uppercase text-white/40 block">Email *</label>
+                          <div className="space-y-1.5">
+                            <label className="text-[11px] tracking-[0.16em] uppercase text-white/45 block">Email</label>
                             <input
                               type="email"
                               required
                               value={blockchainSignupEmail}
                               onChange={e => setBlockchainSignupEmail(e.target.value)}
                               placeholder="you@example.com"
-                              className="w-full bg-white/[0.04] border border-white/10 px-4 py-3 text-white text-sm font-mono placeholder:text-white/20 focus:outline-none focus:border-white/25"
+                              className="w-full min-h-12 bg-white/[0.04] border border-white/10 px-3 text-white text-sm placeholder:text-white/25 focus:outline-none focus:border-white/30"
                             />
                           </div>
                           {(selectedEvent.ticketPriceUsdc ?? 0) > 0 && eventAcceptsStellar(selectedEvent) ? (

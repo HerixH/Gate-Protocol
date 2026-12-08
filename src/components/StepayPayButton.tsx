@@ -99,25 +99,29 @@ export function StepayPayButton({
     };
 
     return (
-        <div className="space-y-2 border border-emerald-500/25 bg-emerald-500/[0.06] p-3">
-            <p className="text-[8px] uppercase tracking-widest text-emerald-300/90 font-black">
-                Pay with Mobile money
-            </p>
-            <p className="text-[10px] text-white/55 leading-relaxed">
-                Pay{' '}
-                <span className="text-white font-bold">{amountUsdc} USDC</span> with mobile money.
-                You return here after payment; registration completes automatically.
-            </p>
-            {error ? (
-                <p className="text-[9px] text-red-400 font-bold uppercase tracking-widest">{error}</p>
+        <div className="space-y-4 rounded-sm border border-emerald-400/30 bg-emerald-500/[0.07] p-4">
+            <div>
+                <p className="text-[11px] uppercase tracking-[0.22em] text-emerald-200 font-black">
+                    Pay with Mobile money
+                </p>
+                <p className="mt-1 text-[13px] leading-snug text-white/70">
+                    Pay <span className="text-white font-semibold">{amountUsdc} USDC</span> with mobile money.
+                    You come back here and registration finishes on its own.
+                </p>
+            </div>
+            {!email.trim() || !name.trim() ? (
+                <p className="text-[12px] leading-relaxed text-white/45">
+                    Enter your name and email first.
+                </p>
             ) : null}
+            {error ? <p className="text-[12px] leading-relaxed text-red-300">{error}</p> : null}
             <button
                 type="button"
                 disabled={disabled || busy || !email.trim() || !name.trim()}
                 onClick={() => void startCheckout()}
-                className="w-full py-3 bg-emerald-400 text-black text-[9px] font-black uppercase tracking-widest hover:bg-emerald-300 disabled:opacity-50"
+                className="min-h-12 w-full bg-emerald-400 px-4 text-[12px] font-black uppercase tracking-[0.16em] text-black hover:bg-emerald-300 disabled:opacity-50"
             >
-                {busy ? 'Opening checkout…' : `Pay ${amountUsdc} USDC with Mobile money`}
+                {busy ? 'Opening checkout…' : `Pay ${amountUsdc} USDC`}
             </button>
         </div>
     );
