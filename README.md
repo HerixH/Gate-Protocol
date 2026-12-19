@@ -110,13 +110,7 @@ The email code stays valid if the wallet change fails. A failed lock does not bu
 
 On a computer, Connect Wallet opens the Stellar wallet picker for installed browser wallets.
 
-On a phone browser, Connect Wallet opens a short list of wallets that can connect on that phone:
-
-- WalletConnect, for LOBSTR, Freighter, and other wallet apps
-- Albedo
-- xBull
-
-Desktop extension wallets are left off the phone list. Those rows only open the wallet website, and the phone cannot finish the connection.
+On a phone browser, Connect Wallet opens WalletConnect so the guest can approve in LOBSTR, Freighter, or another wallet app.
 
 ## Host creates an event
 

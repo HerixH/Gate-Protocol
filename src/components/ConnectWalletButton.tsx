@@ -157,7 +157,7 @@ export function ConnectWalletButton({
                 <p
                     className={`text-[9px] text-white/40 leading-snug ${fullWidth ? '' : 'text-right'}`}
                 >
-                    On this phone, open WalletConnect, Albedo, or xBull
+                    On this phone, open WalletConnect
                 </p>
             ) : null}
             {error ? (

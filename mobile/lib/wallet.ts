@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import { getAttendeeProfile, getAttendeeSession, getConfig, saveAttendeeProfile } from './api';
 import { createGateWalletConnectModule } from './gate-wallet-connect';
-import { isLikelyMobileDevice, pickMobileWallet } from './mobile-wallet-picker';
+import { isLikelyMobileDevice } from './mobile-wallet-picker';
 import { readSession, readWalletProfile, rememberWalletProfile, writeSession } from './session';
 
 const ADDR = /^G[A-Z0-9]{55}$/i;
@@ -118,15 +118,11 @@ export async function connectWallet(): Promise<{ ok: true; address: string } | {
         const kit = await ensureKit();
         const connected = isLikelyMobileDevice()
             ? await (async () => {
-                const walletId = await pickMobileWallet({
-                    includeWalletConnect: true,
-                });
-                if (walletId === 'wallet_connect' && !(globalThis as KitGlobal).__gateWalletConnectModule) {
+                if (!(globalThis as KitGlobal).__gateWalletConnectModule) {
                     throw new Error('WalletConnect could not start on this site.');
                 }
-                kit.StellarWalletsKit.setWallet(walletId);
+                kit.StellarWalletsKit.setWallet('wallet_connect');
                 const result = await kit.StellarWalletsKit.fetchAddress();
-                document.getElementById('gate-mobile-wallet-picker')?.remove();
                 document.querySelectorAll('w3m-modal').forEach((node) => {
                     const modal = node as HTMLElement & { close?: () => void };
                     try {
