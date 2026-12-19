@@ -9,6 +9,8 @@ type KitModule = typeof import('@creit.tech/stellar-wallets-kit');
 type KitGlobal = typeof globalThis & {
     __gateStellarKit?: Promise<KitModule>;
     __gateWalletConnectModule?: unknown;
+    __gateWalletConnectPromise?: Promise<unknown | null>;
+    __gateWalletConnectError?: string;
 };
 
 function kitSlot(): KitGlobal {
@@ -37,6 +39,83 @@ function kitErrorMessage(error: unknown, fallback: string): string {
     return fallback;
 }
 
+function walletConnectStartError(error: unknown): string {
+    const message = kitErrorMessage(error, 'WalletConnect failed to start');
+    if (/origin not allowed|unauthorized|interrupted while trying to subscribe/i.test(message)) {
+        return 'WalletConnect is blocked on this domain. Add this site in the Reown allowlist, then try again.';
+    }
+    return message;
+}
+
+async function loadKitModules(): Promise<{
+    kit: KitModule;
+    defaultModules: () => unknown[];
+    testnet: boolean;
+}> {
+    await import('@/lib/suppress-lit-dev-mode');
+    const kit = await import('@creit.tech/stellar-wallets-kit');
+    const { defaultModules } = await import('@creit.tech/stellar-wallets-kit/modules/utils');
+    return {
+        kit,
+        defaultModules: defaultModules as () => unknown[],
+        testnet: clientStellarNetwork() === 'testnet',
+    };
+}
+
+function initKit(kit: KitModule, modules: unknown[], testnet: boolean) {
+    kit.StellarWalletsKit.init({
+        modules: modules as Parameters<typeof kit.StellarWalletsKit.init>[0]['modules'],
+        network: testnet ? kit.Networks.TESTNET : kit.Networks.PUBLIC,
+    });
+}
+
+async function ensureWalletConnectModule(): Promise<unknown | null> {
+    const projectId = walletConnectProjectId();
+    if (!projectId) return null;
+    const g = kitSlot();
+    if (g.__gateWalletConnectModule) return g.__gateWalletConnectModule;
+    if (!g.__gateWalletConnectPromise) {
+        g.__gateWalletConnectPromise = (async () => {
+            const litHost = window as Window & { litIssuedWarnings?: Set<string> };
+            litHost.litIssuedWarnings ??= new Set();
+            litHost.litIssuedWarnings.add('dev-mode');
+            const { createGateWalletConnectModule } = await import('@/lib/gate-wallet-connect');
+            const testnet = clientStellarNetwork() === 'testnet';
+            const created = await createGateWalletConnectModule({
+                projectId,
+                metadata: {
+                    name: 'GATE PROTOCOL',
+                    description: 'Stellar ticket payments and attendance verification',
+                    url: appOrigin(),
+                    icons: [`${appOrigin()}/favicon.ico`],
+                },
+                allowedChains: [testnet ? 'stellar:testnet' : 'stellar:pubnet'],
+            });
+            g.__gateWalletConnectModule = created;
+            g.__gateWalletConnectError = undefined;
+            return created;
+        })().catch((error) => {
+            g.__gateWalletConnectPromise = undefined;
+            g.__gateWalletConnectError = walletConnectStartError(error);
+            return null;
+        });
+    }
+    return g.__gateWalletConnectPromise;
+}
+
+async function ensureWalletConnectOnKit(kit: KitModule): Promise<KitModule> {
+    const module = await ensureWalletConnectModule();
+    if (!module) {
+        throw new Error(
+            kitSlot().__gateWalletConnectError ||
+                'WalletConnect could not start on this site.'
+        );
+    }
+    const { defaultModules, testnet } = await loadKitModules();
+    initKit(kit, [...defaultModules(), module], testnet);
+    return kit;
+}
+
 /** Load the multi-wallet kit once in the browser. */
 export async function ensureStellarWalletsKit(): Promise<KitModule> {
     if (typeof window === 'undefined') {
@@ -45,49 +124,21 @@ export async function ensureStellarWalletsKit(): Promise<KitModule> {
     const g = kitSlot();
     if (!g.__gateStellarKit) {
         g.__gateStellarKit = (async () => {
-            await import('@/lib/suppress-lit-dev-mode');
-            const kit = await import('@creit.tech/stellar-wallets-kit');
-            const { defaultModules } = await import('@creit.tech/stellar-wallets-kit/modules/utils');
-            const testnet = clientStellarNetwork() === 'testnet';
-            const projectId = walletConnectProjectId();
+            const { kit, defaultModules, testnet } = await loadKitModules();
             const modules = [...defaultModules()];
-            if (projectId) {
-                if (!g.__gateWalletConnectModule) {
-                    const litHost = window as Window & { litIssuedWarnings?: Set<string> };
-                    litHost.litIssuedWarnings ??= new Set();
-                    litHost.litIssuedWarnings.add('dev-mode');
-                    const { createGateWalletConnectModule } = await import('@/lib/gate-wallet-connect');
-                    const created = createGateWalletConnectModule({
-                        projectId,
-                        metadata: {
-                            name: 'GATE PROTOCOL',
-                            description: 'Stellar ticket payments and attendance verification',
-                            url: appOrigin(),
-                            icons: [`${appOrigin()}/favicon.ico`],
-                        },
-                        allowedChains: [testnet ? 'stellar:testnet' : 'stellar:pubnet'],
-                    });
-                    const waitMs = isLikelyMobileDevice() ? 8000 : 2500;
-                    g.__gateWalletConnectModule = await Promise.race([
-                        created,
-                        new Promise<null>((resolve) => {
-                            window.setTimeout(() => resolve(null), waitMs);
-                        }),
-                    ]);
-                    if (!g.__gateWalletConnectModule) {
-                        void created.then((mod) => {
-                            g.__gateWalletConnectModule = mod;
-                        }).catch(() => undefined);
-                    }
-                }
-                if (g.__gateWalletConnectModule) {
-                    modules.push(g.__gateWalletConnectModule as (typeof modules)[number]);
+            if (walletConnectProjectId()) {
+                const waitMs = isLikelyMobileDevice() ? 8000 : 2500;
+                const walletConnect = await Promise.race([
+                    ensureWalletConnectModule(),
+                    new Promise<null>((resolve) => {
+                        window.setTimeout(() => resolve(null), waitMs);
+                    }),
+                ]);
+                if (walletConnect) {
+                    modules.push(walletConnect);
                 }
             }
-            kit.StellarWalletsKit.init({
-                modules,
-                network: testnet ? kit.Networks.TESTNET : kit.Networks.PUBLIC,
-            });
+            initKit(kit, modules, testnet);
             return kit;
         })().catch((error) => {
             g.__gateStellarKit = undefined;
@@ -101,6 +152,32 @@ export async function connectStellarWallet(): Promise<
     { ok: true; address: string } | { ok: false; error: string }
 > {
     try {
+        if (isLikelyMobileDevice()) {
+            const pickPromise = pickMobileWallet({
+                includeWalletConnect: Boolean(walletConnectProjectId()),
+            });
+            const kitPromise = ensureStellarWalletsKit();
+            const walletId = await pickPromise;
+            let kit = await kitPromise;
+            try {
+                const current = await kit.StellarWalletsKit.getAddress();
+                if (current.address && /^G[A-Z0-9]{55}$/.test(current.address)) {
+                    return { ok: true, address: current.address };
+                }
+            } catch {
+                /* No wallet selected yet. */
+            }
+            if (walletId === 'wallet_connect') {
+                kit = await ensureWalletConnectOnKit(kit);
+            }
+            kit.StellarWalletsKit.setWallet(walletId);
+            const connected = await kit.StellarWalletsKit.fetchAddress();
+            const address = connected.address?.trim().toUpperCase();
+            if (!address || !/^G[A-Z0-9]{55}$/.test(address)) {
+                return { ok: false, error: 'That wallet did not return a Stellar address.' };
+            }
+            return { ok: true, address };
+        }
         const kit = await ensureStellarWalletsKit();
         try {
             const current = await kit.StellarWalletsKit.getAddress();
@@ -109,18 +186,6 @@ export async function connectStellarWallet(): Promise<
             }
         } catch {
             /* No wallet selected yet. */
-        }
-        if (isLikelyMobileDevice()) {
-            const walletId = await pickMobileWallet({
-                includeWalletConnect: Boolean(kitSlot().__gateWalletConnectModule),
-            });
-            kit.StellarWalletsKit.setWallet(walletId);
-            const connected = await kit.StellarWalletsKit.fetchAddress();
-            const address = connected.address?.trim().toUpperCase();
-            if (!address || !/^G[A-Z0-9]{55}$/.test(address)) {
-                return { ok: false, error: 'That wallet did not return a Stellar address.' };
-            }
-            return { ok: true, address };
         }
         const { address } = await kit.StellarWalletsKit.authModal();
         if (!address || !/^G[A-Z0-9]{55}$/.test(address)) {
@@ -132,7 +197,7 @@ export async function connectStellarWallet(): Promise<
         if (/closed|cancel|reject|denied/i.test(message)) {
             return { ok: false, error: 'Wallet connection cancelled.' };
         }
-        return { ok: false, error: message };
+        return { ok: false, error: walletConnectStartError(error) };
     }
 }
 

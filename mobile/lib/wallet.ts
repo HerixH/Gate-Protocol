@@ -75,18 +75,24 @@ async function ensureKit(): Promise<KitModule> {
             const modules = [...defaultModules()];
             if (projectId) {
                 if (!g.__gateWalletConnectModule) {
-                    g.__gateWalletConnectModule = await createGateWalletConnectModule({
-                        projectId,
-                        metadata: {
-                            name: 'GATE PROTOCOL',
-                            description: 'Stellar ticket payments and attendance verification',
-                            url: origin,
-                            icons: [`${origin}/favicon.ico`],
-                        },
-                        allowedChains: [testnet ? 'stellar:testnet' : 'stellar:pubnet'],
-                    });
+                    try {
+                        g.__gateWalletConnectModule = await createGateWalletConnectModule({
+                            projectId,
+                            metadata: {
+                                name: 'GATE PROTOCOL',
+                                description: 'Stellar ticket payments and attendance verification',
+                                url: origin,
+                                icons: [`${origin}/favicon.ico`],
+                            },
+                            allowedChains: [testnet ? 'stellar:testnet' : 'stellar:pubnet'],
+                        });
+                    } catch {
+                        g.__gateWalletConnectModule = undefined;
+                    }
                 }
-                modules.push(g.__gateWalletConnectModule as (typeof modules)[number]);
+                if (g.__gateWalletConnectModule) {
+                    modules.push(g.__gateWalletConnectModule as (typeof modules)[number]);
+                }
             }
             kit.StellarWalletsKit.init({
                 modules,
@@ -113,8 +119,11 @@ export async function connectWallet(): Promise<{ ok: true; address: string } | {
         const connected = isLikelyMobileDevice()
             ? await (async () => {
                 const walletId = await pickMobileWallet({
-                    includeWalletConnect: Boolean((globalThis as KitGlobal).__gateWalletConnectModule),
+                    includeWalletConnect: true,
                 });
+                if (walletId === 'wallet_connect' && !(globalThis as KitGlobal).__gateWalletConnectModule) {
+                    throw new Error('WalletConnect could not start on this site.');
+                }
                 kit.StellarWalletsKit.setWallet(walletId);
                 return kit.StellarWalletsKit.fetchAddress();
             })()
