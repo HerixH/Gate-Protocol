@@ -152,7 +152,7 @@ export function ConnectWalletButton({
                 <p
                     className={`text-[9px] text-white/40 leading-snug ${fullWidth ? '' : 'text-right'}`}
                 >
-                    Pick Varial, LOBSTR, xBull, Albedo, or another Stellar wallet
+                    On this phone, open WalletConnect, Albedo, or xBull
                 </p>
             ) : null}
             {error ? (

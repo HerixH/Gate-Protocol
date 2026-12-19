@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import { getAttendeeProfile, getAttendeeSession, getConfig, saveAttendeeProfile } from './api';
 import { createGateWalletConnectModule } from './gate-wallet-connect';
+import { isLikelyMobileDevice, pickMobileWallet } from './mobile-wallet-picker';
 import { readSession, readWalletProfile, rememberWalletProfile, writeSession } from './session';
 
 const ADDR = /^G[A-Z0-9]{55}$/i;
@@ -109,7 +110,15 @@ export async function connectWallet(): Promise<{ ok: true; address: string } | {
     }
     try {
         const kit = await ensureKit();
-        const connected = await kit.StellarWalletsKit.authModal();
+        const connected = isLikelyMobileDevice()
+            ? await (async () => {
+                const walletId = await pickMobileWallet({
+                    includeWalletConnect: Boolean((globalThis as KitGlobal).__gateWalletConnectModule),
+                });
+                kit.StellarWalletsKit.setWallet(walletId);
+                return kit.StellarWalletsKit.fetchAddress();
+            })()
+            : await kit.StellarWalletsKit.authModal();
         const address = (connected.address || '').trim().toUpperCase();
         if (!ADDR.test(address)) {
             return { ok: false, error: 'That wallet did not return a Stellar address.' };

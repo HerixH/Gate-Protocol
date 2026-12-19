@@ -1,6 +1,8 @@
 'use client';
 
 import { clientStellarNetwork } from '@/lib/stellar-client-config';
+import { pickMobileWallet } from '@/lib/mobile-wallet-picker';
+import { isLikelyMobileDevice } from '@/lib/stellar-walletconnect';
 
 type KitModule = typeof import('@creit.tech/stellar-wallets-kit');
 
@@ -65,10 +67,11 @@ export async function ensureStellarWalletsKit(): Promise<KitModule> {
                         },
                         allowedChains: [testnet ? 'stellar:testnet' : 'stellar:pubnet'],
                     });
+                    const waitMs = isLikelyMobileDevice() ? 8000 : 2500;
                     g.__gateWalletConnectModule = await Promise.race([
                         created,
                         new Promise<null>((resolve) => {
-                            window.setTimeout(() => resolve(null), 2500);
+                            window.setTimeout(() => resolve(null), waitMs);
                         }),
                     ]);
                     if (!g.__gateWalletConnectModule) {
@@ -106,6 +109,18 @@ export async function connectStellarWallet(): Promise<
             }
         } catch {
             /* No wallet selected yet. */
+        }
+        if (isLikelyMobileDevice()) {
+            const walletId = await pickMobileWallet({
+                includeWalletConnect: Boolean(kitSlot().__gateWalletConnectModule),
+            });
+            kit.StellarWalletsKit.setWallet(walletId);
+            const connected = await kit.StellarWalletsKit.fetchAddress();
+            const address = connected.address?.trim().toUpperCase();
+            if (!address || !/^G[A-Z0-9]{55}$/.test(address)) {
+                return { ok: false, error: 'That wallet did not return a Stellar address.' };
+            }
+            return { ok: true, address };
         }
         const { address } = await kit.StellarWalletsKit.authModal();
         if (!address || !/^G[A-Z0-9]{55}$/.test(address)) {
