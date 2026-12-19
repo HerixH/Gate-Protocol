@@ -71,6 +71,8 @@
     overflow-x: clip;
     max-width: 100%;
     color-scheme: dark;
+    scroll-padding-top: 5.75rem;
+    scroll-padding-bottom: env(safe-area-inset-bottom);
   }
 
   body {
@@ -80,6 +82,7 @@
     font-feature-settings: "ss01", "ss02", "cv01", "cv02";
     overflow-x: clip;
     max-width: 100%;
+    min-height: 100dvh;
   }
 }
 

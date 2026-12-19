@@ -38,7 +38,7 @@ const sections = [
 export default function Privacy() {
     return (
         <div className="min-h-screen bg-background text-foreground selection:bg-white selection:text-black flex flex-col">
-            <nav className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-6 py-5 lg:px-12 bg-black/80 backdrop-blur-xl border-b border-white/5">
+            <nav className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-4 sm:px-6 py-4 sm:py-5 lg:px-12 pt-[max(1rem,env(safe-area-inset-top))] bg-black/95 backdrop-blur-xl border-b border-white/5">
                 <Link href="/" aria-label="Gate Protocol" className="cursor-pointer">
                     <BrandMark size={40} />
                 </Link>

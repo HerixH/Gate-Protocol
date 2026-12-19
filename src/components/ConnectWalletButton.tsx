@@ -141,7 +141,7 @@ export function ConnectWalletButton({
             >
                 {busy ? 'Connecting…' : 'Connect Wallet'}
             </button>
-            {mobileHint && !error ? (
+            {mobileHint && !error && !compact ? (
                 <p
                     className={`text-[9px] text-white/40 leading-snug ${fullWidth ? '' : 'text-right'}`}
                 >

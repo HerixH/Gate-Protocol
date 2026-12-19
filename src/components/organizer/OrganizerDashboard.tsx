@@ -428,7 +428,7 @@ function OrganizerDashboardInner() {
 
     return (
         <div className="min-h-screen bg-background text-foreground grid-bg flex flex-col">
-            <header className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between gap-2 px-4 py-3.5 sm:px-8 border-b border-white/5 bg-black/80 backdrop-blur-xl">
+            <header className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between gap-2 px-4 py-3.5 sm:px-8 pt-[max(0.875rem,env(safe-area-inset-top))] border-b border-white/5 bg-black/95 backdrop-blur-xl">
                 <Link href="/" aria-label="Gate Protocol" className="shrink-0">
                     <BrandMark size={40} />
                 </Link>
@@ -438,7 +438,7 @@ function OrganizerDashboardInner() {
                     </Link>
                     <span className="text-[8px] tracking-[0.2em] uppercase text-blue-300/90 font-bold">Your events</span>
                 </nav>
-                <div className="shrink-0 max-w-[55%] sm:max-w-none">
+                <div className="hidden sm:block shrink-0">
                     <ConnectWalletButton
                         compact
                         onStellarConnected={(addr) => {
@@ -462,7 +462,7 @@ function OrganizerDashboardInner() {
                 )}
             </AnimatePresence>
 
-            <main className="flex-1 pt-24 pb-16 px-4 sm:px-8 max-w-6xl mx-auto w-full">
+            <main className="flex-1 pt-[calc(6rem+env(safe-area-inset-top))] pb-16 px-4 sm:px-8 max-w-6xl mx-auto w-full">
                 <div className="space-y-8">
                     <div className="relative overflow-hidden border border-blue-500/20 bg-gradient-to-br from-blue-950/40 via-black to-black px-5 py-6 sm:px-8 sm:py-8">
                         <div

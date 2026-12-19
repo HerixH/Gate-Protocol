@@ -954,7 +954,7 @@ export default function AdminDashboard() {
     return (
         <div className="min-h-screen bg-[#070707] text-white selection:bg-white selection:text-black">
             {/* Header / Nav */}
-            <header className="fixed top-0 left-0 right-0 z-[100] min-h-16 py-2 md:py-0 md:h-16 flex flex-wrap md:flex-nowrap items-center gap-y-2 px-3 sm:px-6 lg:px-12 border-b border-white/[0.04] bg-black/80 backdrop-blur-3xl">
+            <header className="fixed top-0 left-0 right-0 z-[100] min-h-16 py-2 md:py-0 md:h-16 flex flex-wrap md:flex-nowrap items-center gap-y-2 px-3 sm:px-6 lg:px-12 pt-[max(0.5rem,env(safe-area-inset-top))] border-b border-white/[0.04] bg-black/95 backdrop-blur-3xl">
                 <div className="flex items-center gap-2 sm:gap-3 mr-3 sm:mr-6 lg:mr-12 shrink-0">
                     <Link href="/" className="text-[8px] tracking-[0.25em] uppercase text-white/35 hover:text-white font-bold hidden sm:inline">Home</Link>
                     <svg width="24" height="24" viewBox="0 0 28 28" fill="none" className="shrink-0 sm:w-7 sm:h-7">

@@ -350,7 +350,7 @@ export function EventsNearMe({ events, onSelectEvent, formatDate = defaultFormat
                                         <p className="text-[11px] font-bold tracking-tight truncate uppercase">
                                             {ev.name}
                                         </p>
-                                        <p className="text-[8px] tracking-[0.15em] uppercase text-secondary/45 font-bold truncate">
+                                        <p className="text-[8px] tracking-[0.12em] uppercase text-secondary/45 font-bold break-words">
                                             {ev.location}
                                         </p>
                                     </div>

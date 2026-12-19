@@ -2434,7 +2434,7 @@ function HomeContent() {
   return (
     <div className="min-h-screen w-full max-w-[100vw] bg-background text-foreground grid-bg selection:bg-white selection:text-black overflow-x-clip">
       {/* Header / Navigation — mobile: brand + menu + wallet; desktop: full nav */}
-      <header className="fixed top-0 left-0 right-0 z-50 pointer-events-none bg-gradient-to-b from-black via-black/95 to-transparent border-b border-white/[0.06]">
+      <header className="fixed top-0 left-0 right-0 z-50 pointer-events-none bg-black/95 backdrop-blur-xl border-b border-white/[0.06] pt-[env(safe-area-inset-top)]">
         <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-12 lg:py-4">
           <Link
             href="/"
@@ -2575,7 +2575,7 @@ function HomeContent() {
       </AnimatePresence>
 
       {/* Hero Section */}
-      <main className="relative w-full max-w-[1400px] mx-auto min-h-[100dvh] flex flex-col justify-start pt-24 sm:pt-28 lg:pt-32 pb-12 sm:pb-16 lg:pb-24 px-4 sm:px-6 lg:px-12 box-border">
+      <main className="relative w-full max-w-[1400px] mx-auto min-h-[100dvh] flex flex-col justify-start pt-[calc(6rem+env(safe-area-inset-top))] sm:pt-28 lg:pt-32 pb-12 sm:pb-16 lg:pb-24 px-4 sm:px-6 lg:px-12 box-border">
         <div className="grid w-full min-w-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] gap-8 sm:gap-10 lg:gap-24 items-start">
           {/* Left: Hero */}
           <motion.div
@@ -2850,9 +2850,9 @@ function HomeContent() {
                               <p className="text-sm font-bold tracking-tight truncate uppercase">{ev.name}</p>
                             </div>
                             {ev.location ? (
-                              <p className="text-[9px] tracking-[0.2em] uppercase text-secondary/40 font-bold truncate pl-3">{ev.location} // {formatOrganizerShort(ev)}</p>
+                              <p className="text-[9px] tracking-[0.12em] sm:tracking-[0.2em] uppercase text-secondary/40 font-bold break-words pl-3">{ev.location} // {formatOrganizerShort(ev)}</p>
                             ) : (
-                              <p className="text-[9px] tracking-[0.2em] uppercase text-secondary/40 font-bold truncate pl-3">ORG: {formatOrganizerShort(ev)}</p>
+                              <p className="text-[9px] tracking-[0.12em] sm:tracking-[0.2em] uppercase text-secondary/40 font-bold break-words pl-3">ORG: {formatOrganizerShort(ev)}</p>
                             )}
                           </div>
                           <div className="text-right shrink-0">
@@ -4278,14 +4278,16 @@ function HomeContent() {
         )}
       </AnimatePresence>
 
-      <footer className="relative z-10 border-t border-white/5 bg-[#050505] w-full max-w-[100vw] overflow-x-clip">
-        <div className="max-w-[1400px] mx-auto px-5 sm:px-6 lg:px-12 py-6 flex flex-col items-center gap-4">
+      <footer className="relative z-10 border-t border-white/5 bg-[#050505] w-full max-w-[100vw] overflow-x-clip pb-[env(safe-area-inset-bottom)]">
+        <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-12 py-5 sm:py-6 flex flex-col items-center gap-4">
           <nav
             aria-label="Footer"
-            className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2.5"
+            className="flex w-full flex-wrap items-center justify-center gap-x-4 gap-y-1 sm:gap-x-5 sm:gap-y-2.5"
           >
             {[
               { label: 'About', href: '/about' },
+              { label: 'Mine', href: '/mine' },
+              { label: 'Host', href: '/organizer' },
               { label: 'Leaderboard', href: '/leaderboard' },
               { label: 'Developer', href: '/developer' },
               { label: 'Terms', href: '/terms' },
@@ -4295,7 +4297,7 @@ function HomeContent() {
                 key={link.label}
                 href={link.href}
                 onClick={(e) => e.stopPropagation()}
-                className="text-[9px] tracking-[0.18em] sm:tracking-[0.28em] uppercase text-white/40 hover:text-white transition-colors font-bold whitespace-nowrap"
+                className="min-h-[32px] px-1 flex items-center justify-center text-[10px] tracking-[0.14em] sm:tracking-[0.28em] uppercase text-white/55 hover:text-white transition-colors font-bold whitespace-nowrap"
               >
                 {link.label}
               </Link>
@@ -4314,7 +4316,7 @@ function HomeContent() {
           </a>
         </div>
         <div className="border-t border-white/[0.03] px-5 py-3 text-center">
-          <span className="block text-[7px] font-mono tracking-[0.16em] sm:tracking-[0.28em] text-white/20 uppercase leading-relaxed">
+          <span className="block text-[9px] font-mono tracking-[0.12em] sm:tracking-[0.28em] text-white/40 uppercase leading-relaxed">
             © 2026 GATE PROTOCOL. Built on Stellar.
           </span>
         </div>

@@ -5,6 +5,9 @@ import "./globals.css";
 import { Providers } from "@/components/Providers";
 
 export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
   themeColor: "#020202",
   colorScheme: "dark",
 };
@@ -31,25 +34,30 @@ const siteUrl =
   "https://www.gateprotocol.xyz";
 
 export const metadata: Metadata = {
-  title: "GATE PROTOCOL | NFT Attendance",
+  metadataBase: new URL(siteUrl),
+  title: "Gate Protocol | Event tickets and attendance",
   description:
-    "Decentralized attendance verification, ticketing, and event management on Stellar. Cryptographic QR check-in and POAP-style proof in the attendee wallet.",
+    "Create events, sell tickets, and verify attendance with a QR code. Guests can register with email or a Stellar wallet, and pay with Stellar or Mobile money.",
   icons: {
-    icon: "/logo.jpg",
-    apple: "/logo.jpg",
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/logo.jpg", type: "image/jpeg" },
+    ],
+    apple: [{ url: "/logo.jpg", sizes: "180x180", type: "image/jpeg" }],
   },
   openGraph: {
-    title: "GATE PROTOCOL | NFT Attendance",
+    title: "Gate Protocol | Event tickets and attendance",
     description:
-      "Decentralized attendance verification, ticketing, and event management on Stellar.",
+      "Create events, sell tickets, and verify attendance with a QR code. Guests can register with email or a Stellar wallet, and pay with Stellar or Mobile money.",
     url: siteUrl,
-    siteName: "GATE PROTOCOL",
+    siteName: "Gate Protocol",
     images: [
       {
-        url: `${siteUrl}/opengraph-image.png`,
+        url: "/og.png",
         width: 1200,
         height: 630,
-        alt: "GATE PROTOCOL",
+        alt: "Gate Protocol",
       },
     ],
     locale: "en_US",
@@ -57,10 +65,10 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "GATE PROTOCOL | NFT Attendance",
+    title: "Gate Protocol | Event tickets and attendance",
     description:
-      "Decentralized attendance verification, ticketing, and event management on Stellar.",
-    images: [`${siteUrl}/opengraph-image.png`],
+      "Create events, sell tickets, and verify attendance with a QR code. Guests can register with email or a Stellar wallet, and pay with Stellar or Mobile money.",
+    images: ["/og.png"],
   },
 };
 
