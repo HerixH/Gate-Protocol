@@ -19,5 +19,6 @@ Apply these SQL files **in numeric order** when upgrading an existing database. 
 | 12 | `12_ticket_accept_stepay.sql` | Opt-in `ticket_accept_stepay` — Pay with Stepay checkout for tickets |
 | 13 | `13_attendee_profiles.sql` | Saved attendee name and email, bound to a Stellar wallet |
 | 14 | `14_event_chats.sql` | Private attendee ↔ host chats, escalation, and platform support chats |
+| 15 | `15_event_notifications.sql` | In-app event notifications for attendees |
 
 After altering tables exposed to PostgREST, patches that end with `notify pgrst, 'reload schema';` refresh the API schema cache.

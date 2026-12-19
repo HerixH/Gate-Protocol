@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 220" role="img" aria-label="Gate Protocol">
+  <rect width="640" height="220" fill="#000000"/>
+  <g transform="translate(272 16) scale(1.5)">
+    <path d="M8 20V8h12M44 8h12v12M8 44v12h12M44 56h12V44" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="square"/>
+    <path d="M18 50V20h28v30h-8V28H26v22h-8Z" fill="#ffffff"/>
+    <circle cx="32" cy="36" r="4" fill="#22d3ee"/>
+  </g>
+  <text x="320" y="148" text-anchor="middle" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="36" font-weight="700" letter-spacing="6">GATE PROTOCOL</text>
+  <text x="320" y="180" text-anchor="middle" fill="#a3a3a3" font-family="Arial, Helvetica, sans-serif" font-size="16">Event tickets and attendance</text>
+</svg>
