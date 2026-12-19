@@ -2,9 +2,7 @@
 
 Official mark: a white gate inside scanner corners, with a cyan presence dot.
 
-<p align="center">
-  <img src="png/banner.png" alt="Gate Protocol" width="720" />
-</p>
+![Gate Protocol](png/banner.png)
 
 ## Colors
 
@@ -17,24 +15,17 @@ Official mark: a white gate inside scanner corners, with a cyan presence dot.
 
 ## Preview
 
-<p>
-  <img src="png/mark-512.png" alt="Dark mark" width="128" height="128" />
-  <img src="png/mark-light-512.png" alt="Light mark" width="128" height="128" />
-</p>
+![Dark mark](png/mark-512.png)
 
-<p>
-  <img src="png/wordmark-dark.png" alt="Dark wordmark" width="420" />
-</p>
-<p>
-  <img src="png/wordmark-light.png" alt="Light wordmark" width="420" />
-</p>
+![Light mark](png/mark-light-512.png)
 
-<p>
-  <img src="png/share-1200x630.png" alt="Share card" width="640" />
-</p>
-<p>
-  <img src="png/banner-light.png" alt="Light share card" width="640" />
-</p>
+![Dark wordmark](png/wordmark-dark.png)
+
+![Light wordmark](png/wordmark-light.png)
+
+![Share card](png/share-1200x630.png)
+
+![Light share card](png/banner-light.png)
 
 ## Files
 
