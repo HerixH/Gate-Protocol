@@ -1,60 +1,39 @@
-<p align="center">
-  <img src="docs/brand/svg/mark-dark.svg" width="96" height="96" alt="Gate Protocol mark" />
-</p>
+# Gate Protocol
 
-<h1 align="center">Gate Protocol</h1>
+Gate Protocol is an event ticketing and attendance system. Hosts create events, guests register, and door staff check people in with a QR code or verification code.
 
-<p align="center">
-  Event tickets, registration, and door check-in.<br />
-  Guests join with email or a Stellar wallet. Hosts scan a QR code at the gate.
-</p>
+The product has two clients on one database:
 
-<p align="center">
-  <a href="https://www.gateprotocol.xyz">gateprotocol.xyz</a>
-  ·
-  <a href="https://gatefy.vercel.app">gatefy.vercel.app</a>
-  ·
-  <a href="docs/brand/README.md">Logos</a>
-</p>
+- Website: [https://www.gateprotocol.xyz](https://www.gateprotocol.xyz)
+- Backup host: [https://gatefy.vercel.app](https://gatefy.vercel.app)
+- Mobile app: Expo client in `mobile/`
 
----
+Guests can join with email or a Stellar wallet. Paid tickets can settle with USDC on Stellar or Mobile money.
 
-## What this is
-
-Gate Protocol is a Next.js website plus an Expo mobile app on the same database.
+## What the product does
 
 - Hosts create free or paid events, set capacity, and share a verification code.
-- Guests register, receive a ticket, and check in at the door.
+- Guests register, keep a ticket on Mine, and check in at the door.
 - Email-only events can register without a wallet.
-- Blockchain events require a Stellar wallet.
-- Each email locks to one Stellar wallet. Changing that wallet needs a code sent to the email.
-- Paid tickets can settle with USDC on Stellar or Mobile money.
+- Wallet events require a Stellar address that starts with `G`.
+- Each email locks to one Stellar wallet. Changing that wallet needs a 6-digit code sent to the email.
+- Check-in uses the wallet on the ticket. A different connected wallet cannot take that ticket.
 
-The website and the phone app share Home, Scan, Host, Mine, and Menu.
+The website and the phone app share the same five surfaces: Home, Scan, Host, Mine, and Menu.
 
-## Logos
-
-The current mark is in [`docs/brand/`](docs/brand/README.md).
-
-| Dark mark | Light mark | Share image |
-| --- | --- | --- |
-| <img src="docs/brand/png/mark-512.png" width="96" alt="Dark mark" /> | <img src="docs/brand/svg/mark-light.svg" width="96" alt="Light mark" /> | <img src="docs/brand/png/share-1200x630.png" width="240" alt="Share image" /> |
-
-Use the SVG files for UI and print. Use the PNG and ICO files for stores, favicons, and social cards.
-
-## System map
+## How the pieces fit
 
 ```mermaid
 flowchart LR
   Guest[Guest]
   Host[Host]
-  Web[Website<br/>Next.js]
-  App[Mobile app<br/>Expo]
+  Web[Website]
+  App[Mobile app]
   API[Next.js API]
   DB[(Supabase)]
-  Mail[Email OTP]
+  Mail[Email code]
   Wallet[Stellar wallet]
-  Pay[Stellar USDC<br/>or Mobile money]
+  Pay[Stellar USDC or Mobile money]
   Mint[Attendance proof]
 
   Guest --> Web
@@ -74,18 +53,16 @@ flowchart LR
 | Layer | Location | Role |
 | --- | --- | --- |
 | Website | `src/app` | Landing, scan, host, mine, menu |
-| Mobile app | `mobile/` | Same flows, native camera and tabs |
+| Mobile app | `mobile/` | Same flows, with native camera and tabs |
 | HTTP API | `src/app/api` | Register, verify, profile, host auth, payments |
 | Protocol helpers | `src/protocol` | Events, tickets, payments, access, attendance |
 | Public API | `src/app/api/v1` | Third-party event and check-in endpoints |
 | Database | `supabase/` | Events, registrations, attendance, sessions |
 | Contracts | `contracts/` | Optional attendance mint |
 
-Phone builds talk to production. Expo web on a laptop talks to `http://localhost:3000`.
+A phone build talks to production. Expo web on a laptop talks to `http://localhost:3000`.
 
-## Product flows
-
-### Guest registration
+## Guest registration
 
 ```mermaid
 flowchart TD
@@ -97,60 +74,72 @@ flowchart TD
   E --> F
   F -->|Free| G[Create registration]
   F -->|Paid| H{Payment rail}
-  H -->|Stellar USDC| I[Pay treasury and submit tx hash]
+  H -->|Stellar USDC| I[Pay treasury and submit transaction hash]
   H -->|Mobile money| J[Pay and submit reference]
   I --> G
   J --> G
-  G --> K[Ticket and QR on Mine]
+  G --> K[Ticket appears on Mine]
 ```
 
-Rules:
+Registration rules:
 
-1. Email-only events (`isBlockchain: false`) do not require a wallet.
-2. Wallet events require a Stellar address that starts with `G`.
+1. Email-only events do not require a wallet.
+2. Wallet events require a connected Stellar wallet.
 3. If the email is already locked to a wallet, registration must use that wallet.
 4. A wallet already locked to another email cannot be reused.
 
-### Email and wallet lock
+## Email and wallet lock
 
 ```mermaid
 flowchart TD
-  A[Email + wallet] --> B{Wallet owned by another email?}
+  A[Email and wallet] --> B{Wallet owned by another email?}
   B -->|Yes| C[Reject]
   B -->|No| D{Email already locked to this wallet?}
-  D -->|Yes or first bind| E[Save profile]
+  D -->|Yes, or first bind| E[Save profile]
   D -->|Locked to a different wallet| F[Send 6-digit email code]
   F --> G[Verify code]
   G --> H{Lock still valid?}
   H -->|No| I[Keep the code and show the error]
-  H -->|Yes| J[Save new wallet and consume the code]
+  H -->|Yes| J[Save the new wallet and consume the code]
 ```
 
-The email code stays valid if the wallet change fails. A failed lock does not burn the PIN.
+The email code stays valid if the wallet change fails. A failed lock does not burn the code.
 
-### Host creates an event
+## Wallet connect
+
+On a computer, Connect Wallet opens the Stellar wallet picker for installed browser wallets.
+
+On a phone browser, Connect Wallet opens a short list of wallets that can connect on that phone:
+
+- WalletConnect, for LOBSTR, Freighter, and other wallet apps
+- Albedo
+- xBull
+
+Desktop extension wallets are left off the phone list. Those rows only open the wallet website, and the phone cannot finish the connection.
+
+## Host creates an event
 
 ```mermaid
 flowchart TD
   A[Host opens Host] --> B{Sign in}
-  B -->|Email| C[Request OTP]
-  C --> D[Verify OTP]
+  B -->|Email| C[Request code]
+  C --> D[Verify code]
   B -->|Wallet| E[Sign challenge]
   D --> F[Create event]
   E --> F
   F --> G[Choose email or wallet signup]
-  G --> H[Set price, rails, capacity, place]
+  G --> H[Set price, rails, capacity, and place]
   H --> I[Event goes live]
   I --> J[Share verification code]
 ```
 
-Hosts manage roster, payments, and door scan from the same Host screen.
+Hosts manage the roster, payments, and door scan from the same Host screen.
 
-### Door check-in
+## Door check-in
 
 ```mermaid
 flowchart TD
-  A[Guest shows QR or code] --> B[Scan or type code]
+  A[Guest shows QR or code] --> B[Scan or type the code]
   B --> C{Code valid for a live event?}
   C -->|No| D[Reject]
   C -->|Yes| E{Ticket locked to a wallet?}
@@ -162,29 +151,27 @@ flowchart TD
   H --> I[Guest is checked in]
 ```
 
-Check-in uses the registered wallet. A different connected wallet cannot take that ticket.
-
-### Paid ticket
+## Paid ticket
 
 ```mermaid
 flowchart LR
   A[Paid event] --> B{Enabled rails}
   B --> C[USDC on Stellar]
   B --> D[Mobile money]
-  C --> E[Horizon verifies treasury payment]
+  C --> E[Horizon verifies the treasury payment]
   D --> F[Checkout or payment reference]
   E --> G[Registration marked paid]
   F --> G
 ```
 
-Visible copy says **Mobile money**. The internal checkout rail is still named `stepay` in code and env vars.
+The site copy says Mobile money. The internal checkout rail is still named `stepay` in code and environment variables.
 
 ## Surfaces
 
-| Surface | Path | Who uses it |
+| Surface | Path | Use |
 | --- | --- | --- |
 | Home | `/` | Nearby events, register, scan overlay |
-| Scan | `/?scan=1` on web, Scan tab in the app | Door check-in |
+| Scan | `/?scan=1` on the website, Scan tab in the app | Door check-in |
 | Host | `/organizer` | Create and manage events |
 | Mine | `/mine` | Tickets, wallet lock, chats |
 | Menu | `/menu` | About, leaderboard, developer, terms, privacy |
@@ -203,13 +190,15 @@ src/sdk/                 Client helper for the public API
 mobile/                  Expo app
 supabase/schema.sql      Fresh database
 supabase/patches/        Numbered upgrades for an existing database
-docs/brand/              Logos and share images
+docs/brand/              Logo files and share images
 contracts/               Attendance mint contracts
 ```
 
+Logo files live in [`docs/brand/`](docs/brand/README.md). The website copies are in `public/` and `src/app/`. The app copies are in `mobile/assets/`.
+
 ## Local setup
 
-Requirements: Node.js 20+, npm, and a Supabase project.
+Requirements: Node.js 20 or newer, npm, and a Supabase project.
 
 ```bash
 npm install
@@ -235,7 +224,7 @@ EMAIL_FROM=
 ORGANIZER_SESSION_SECRET=
 ```
 
-Optional, depending on the rails and mint you turn on:
+Optional values, depending on the rails and mint you turn on:
 
 ```env
 NEXT_PUBLIC_STELLAR_HORIZON_URL=
@@ -268,15 +257,21 @@ Restart Next after changing `.env.local` or `next.config.ts`.
 
 ## Database
 
-Fresh project: run [`supabase/schema.sql`](supabase/schema.sql).
+For a fresh project, run [`supabase/schema.sql`](supabase/schema.sql).
 
-Existing project: apply [`supabase/patches/`](supabase/patches/README.md) in numeric order.
+For an existing project, apply [`supabase/patches/`](supabase/patches/README.md) in numeric order.
 
-Current patches run through `15_event_notifications.sql`. Wallet lock needs `13_attendee_profiles.sql`. Event chat needs `14_event_chats.sql`. Notifications need `15_event_notifications.sql`.
+Current patches run through `15_event_notifications.sql`.
+
+| Need | Patch |
+| --- | --- |
+| Wallet lock and saved attendee profile | `13_attendee_profiles.sql` |
+| Event chat | `14_event_chats.sql` |
+| In-app notifications | `15_event_notifications.sql` |
 
 ## Public API
 
-`GET /api/v1` lists the live third-party surface:
+`GET /api/v1` lists the live third-party surface.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
@@ -290,7 +285,7 @@ Current patches run through `15_event_notifications.sql`. Wallet lock needs `13_
 | `POST` | `/api/v1/attendance` | Attendance preview |
 | `POST` | `/api/v1/verify` | Check-in |
 
-The first-party door scan still completes at `POST /api/verify`.
+The first-party door scan completes at `POST /api/verify`.
 
 ## Deploy
 
@@ -304,7 +299,7 @@ The Expo app is a separate client. Store builds need their own release after the
 
 ## Further reading
 
-- [Logo pack](docs/brand/README.md)
+- [Logo files](docs/brand/README.md)
 - [Database patches](supabase/patches/README.md)
 - [Stellar architecture notes](docs/scf-build/ARCHITECTURE.md)
 - [Soroban contracts](contracts/soroban/README.md)
