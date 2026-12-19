@@ -9,6 +9,7 @@ import {
     registerForEventWithEmail,
 } from '@/lib/registrations';
 import { sendRegistrationEmailsAfterSignup } from '@/lib/email';
+import { saveAttendeeProfile } from '@/lib/attendee-profile';
 import { stellarExplorerTxUrl } from '@/lib/attendance-mint';
 import {
     stepayConfigured,
@@ -98,7 +99,7 @@ export async function POST(request: Request) {
         const emailMode = ev.isBlockchain === false;
         if (emailMode || !wallet) {
             if (!(await isRegisteredByEmail(ev.id, email))) {
-                newlyRegistered = await registerForEventWithEmail(ev.id, email, name || undefined, payment);
+                newlyRegistered = await registerForEventWithEmail(ev.id, email, name || undefined, payment, wallet || null);
             } else {
                 // Already registered (e.g. race) — still attach verified Stepay payment.
                 await applyStepayPaymentToRegistration(ev.id, email, {
@@ -119,6 +120,8 @@ export async function POST(request: Request) {
                 stepayCheckoutId: checkoutId || undefined,
             });
         }
+
+        await saveAttendeeProfile({ name: name || email, email, wallet: wallet || null }).catch(() => null);
 
         const mail = await sendRegistrationEmailsAfterSignup({
             to: email,

@@ -11,6 +11,7 @@ import {
     useMapEvents,
 } from 'react-leaflet';
 import L from 'leaflet';
+import { GateLoader } from '@/components/GateLoader';
 import { findCountry } from '@/lib/countries';
 import {
     distanceMeters,
@@ -413,7 +414,7 @@ export function EventLocationMap({
     if (status === 'loading' && !dest && !country) {
         return (
             <div className={`${height} border border-white/10 bg-white/[0.02] flex items-center justify-center ${className ?? ''}`}>
-                <p className="text-[9px] uppercase tracking-widest text-white/35 animate-pulse">Loading map…</p>
+                <GateLoader label="Loading map" className="py-0" />
             </div>
         );
     }
@@ -454,9 +455,7 @@ export function EventLocationMap({
             >
                 {!mapReady ? (
                     <div className="absolute inset-0 flex items-center justify-center bg-neutral-950">
-                        <p className="text-[9px] uppercase tracking-widest text-white/35 animate-pulse">
-                            Preparing map…
-                        </p>
+                        <GateLoader label="Preparing map" className="py-0" />
                     </div>
                 ) : (
                 <MapContainer

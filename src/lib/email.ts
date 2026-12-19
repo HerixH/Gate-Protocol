@@ -34,6 +34,17 @@ function brandName(): string {
     return getBrandDisplayName();
 }
 
+function stellarExpertTxUrl(txHash?: string | null, explorerUrl?: string | null): string | null {
+    if (explorerUrl?.trim()) return explorerUrl.trim();
+    const hash = txHash?.trim() || '';
+    if (!hash || hash.startsWith('0x')) return null;
+    const net =
+        (process.env.NEXT_PUBLIC_STELLAR_NETWORK || 'public').trim().toLowerCase() === 'testnet'
+            ? 'testnet'
+            : 'public';
+    return `https://stellar.expert/explorer/${net}/tx/${hash}`;
+}
+
 /** PNG as raw base64 for Resend `attachments[].content` (not a data: URL). */
 async function qrPngBase64ForEmail(code: string): Promise<string | null> {
     try {
@@ -666,6 +677,7 @@ export async function sendAttendanceVerifiedEmail(opts: {
     explorerUrl?: string | null;
     baseTxHash?: string | null;
     baseExplorerUrl?: string | null;
+    paymentTxHash?: string | null;
 }): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
     const key = process.env.RESEND_API_KEY?.trim();
     const from = process.env.EMAIL_FROM?.trim() || DEFAULT_FROM;
@@ -679,16 +691,12 @@ export async function sendAttendanceVerifiedEmail(opts: {
         explorerUrl,
         baseTxHash,
         baseExplorerUrl,
+        paymentTxHash,
     } = opts;
     const origin = appOrigin();
     const link = `${origin}/?event=${encodeURIComponent(event.id)}&email=${encodeURIComponent(to)}`;
     const c = (chain || '').toLowerCase();
-    const stellarExplorer =
-        explorerUrl && explorerUrl.includes('stellar.expert')
-            ? explorerUrl
-            : explorerUrl && c !== 'base'
-              ? explorerUrl
-              : null;
+    const stellarExplorer = c === 'base' ? null : stellarExpertTxUrl(txHash, explorerUrl);
     const baseExplorer =
         baseExplorerUrl ||
         (explorerUrl && (explorerUrl.includes('basescan') || c === 'base') ? explorerUrl : null);
@@ -697,13 +705,16 @@ export async function sendAttendanceVerifiedEmail(opts: {
     const text = [
         `Hi${attendeeName ? ` ${attendeeName}` : ''},`,
         '',
-        `Your attendance was recorded for "${event.name}".`,
+        txHash
+            ? `Your attendance was recorded and minted on-chain for "${event.name}".`
+            : `Your attendance was recorded for "${event.name}".`,
         '',
         `When: ${formatEventWhen(event)}`,
         event.location ? `Where: ${event.location}` : '',
         tokenId ? `Token: #${tokenId}` : '',
-        txHash ? `Transaction: ${txHash}` : '',
-        stellarExplorer ? `Stellar Expert: ${stellarExplorer}` : '',
+        txHash ? `Check-in tx: ${txHash}` : '',
+        paymentTxHash ? `Payment tx: ${paymentTxHash}` : '',
+        stellarExplorer ? `View on Stellar Expert: ${stellarExplorer}` : '',
         baseExplorer && baseExplorer !== stellarExplorer ? `Basescan: ${baseExplorer}` : '',
         baseTxHash && baseTxHash !== txHash ? `Base tx: ${baseTxHash}` : '',
         '',
@@ -723,14 +734,17 @@ export async function sendAttendanceVerifiedEmail(opts: {
   ${greet}
 </p>
 <p style="margin:0 0 20px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:17px;line-height:1.55;color:${C.text};">
-  Your attendance is <strong style="color:${C.white};">verified</strong> for <strong style="color:${C.white};">${escapeHtml(event.name)}</strong>.
+  Your attendance is <strong style="color:${C.white};">verified</strong> for <strong style="color:${C.white};">${escapeHtml(event.name)}</strong>${
+        txHash ? '. Your proof was <strong style="color:' + C.white + ';">minted on-chain</strong>' : ''
+    }.
 </p>
 ${detailRow('When', formatEventWhen(event))}
 ${event.location ? detailRow('Where', event.location) : ''}
 ${tokenId ? detailRow('Token', `#${tokenId}`) : ''}
-${txHash ? detailRow('Tx', txHash.length > 20 ? `${txHash.slice(0, 12)}…${txHash.slice(-8)}` : txHash) : ''}
+${txHash ? detailRow('Check-in tx', txHash.length > 20 ? `${txHash.slice(0, 12)}…${txHash.slice(-8)}` : txHash) : ''}
+${paymentTxHash ? detailRow('Payment tx', paymentTxHash.length > 20 ? `${paymentTxHash.slice(0, 12)}…${paymentTxHash.slice(-8)}` : paymentTxHash) : ''}
 ${bulletproofButtonHref(link, 'Open your ticket')}
-${stellarExplorer ? plainLinkHref(stellarExplorer, 'View on Stellar Expert') : ''}
+${stellarExplorer ? bulletproofButtonHref(stellarExplorer, 'View on Stellar Expert') : ''}
 ${baseExplorer && baseExplorer !== stellarExplorer ? plainLinkHref(baseExplorer, 'View on Basescan') : ''}
 <p style="margin:16px 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.55;color:${C.muted};text-align:center;">
   Keep this email for your records.
@@ -780,26 +794,20 @@ export async function sendAttendanceMintedEmail(opts: {
     const origin = appOrigin();
     const link = `${origin}/?event=${encodeURIComponent(event.id)}&email=${encodeURIComponent(to)}`;
     const c = (chain || 'soroban').toLowerCase();
-    const chainLabel =
-        c === 'both'
-            ? 'Stellar and Base'
-            : c === 'base'
-              ? 'Base'
-              : 'Stellar (Soroban)';
-    const explorerLabel =
-        c === 'base' ? 'View on Basescan' : 'View on Stellar Expert';
+    const stellarExplorer = c === 'base' ? null : stellarExpertTxUrl(txHash, explorerUrl);
+    const explorerLabel = c === 'base' ? 'View on Basescan' : 'View on Stellar Expert';
 
     const subject = `Attendance proof minted · ${event.name}`;
     const text = [
         `Hi${attendeeName ? ` ${attendeeName}` : ''},`,
         '',
-        `Your attendance proof was minted on ${chainLabel} for "${event.name}".`,
+        `Your attendance proof was minted on-chain for "${event.name}".`,
         '',
         `When: ${formatEventWhen(event)}`,
         event.location ? `Where: ${event.location}` : '',
         tokenId ? `Token: #${tokenId}` : '',
         txHash ? `Transaction: ${txHash}` : '',
-        explorerUrl ? `Explorer: ${explorerUrl}` : '',
+        stellarExplorer ? `View on Stellar Expert: ${stellarExplorer}` : explorerUrl ? `Explorer: ${explorerUrl}` : '',
         baseTxHash && baseTxHash !== txHash ? `Base tx: ${baseTxHash}` : '',
         baseExplorerUrl && baseExplorerUrl !== explorerUrl ? `Base explorer: ${baseExplorerUrl}` : '',
         '',
@@ -817,15 +825,15 @@ export async function sendAttendanceMintedEmail(opts: {
   ${greet}
 </p>
 <p style="margin:0 0 20px;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:17px;line-height:1.55;color:${C.text};">
-  Your attendance proof was <strong style="color:${C.white};">minted on ${escapeHtml(chainLabel)}</strong> for <strong style="color:${C.white};">${escapeHtml(event.name)}</strong>.
+  Your attendance proof was <strong style="color:${C.white};">minted on-chain</strong> for <strong style="color:${C.white};">${escapeHtml(event.name)}</strong>.
 </p>
 ${detailRow('When', formatEventWhen(event))}
 ${event.location ? detailRow('Where', event.location) : ''}
 ${tokenId ? detailRow('Token', `#${tokenId}`) : ''}
 ${txHash ? detailRow('Tx', txHash.length > 20 ? `${txHash.slice(0, 12)}…${txHash.slice(-8)}` : txHash) : ''}
 ${bulletproofButtonHref(link, 'Open your ticket')}
-${explorerUrl ? plainLinkHref(explorerUrl, explorerLabel) : ''}
-${baseExplorerUrl && baseExplorerUrl !== explorerUrl ? plainLinkHref(baseExplorerUrl, 'View on Basescan') : ''}
+${stellarExplorer ? bulletproofButtonHref(stellarExplorer, 'View on Stellar Expert') : explorerUrl ? bulletproofButtonHref(explorerUrl, explorerLabel) : ''}
+${baseExplorerUrl && baseExplorerUrl !== stellarExplorer && baseExplorerUrl !== explorerUrl ? plainLinkHref(baseExplorerUrl, 'View on Basescan') : ''}
 <p style="margin:16px 0 0;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:13px;line-height:1.55;color:${C.muted};text-align:center;">
   Keep this email as your on-chain attendance receipt.
 </p>`;
@@ -994,6 +1002,62 @@ ${bulletproofButtonHref(eventLink, 'Open event page')}
     return { ok: true };
 }
 
+/** One-time code for changing attendee name, email, or wallet. */
+export async function sendAttendeeProfileCodeEmail(opts: {
+    to: string;
+    code: string;
+}): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
+    const key = process.env.RESEND_API_KEY?.trim();
+    const from = process.env.EMAIL_FROM?.trim() || DEFAULT_FROM;
+    const { to, code } = opts;
+    const subject = `${code} is your Gate Protocol details code`;
+    const text = [
+        'Your Gate Protocol code to confirm your name, email, or wallet:',
+        '',
+        code,
+        '',
+        'This code expires in 10 minutes. If you did not request it, ignore this email.',
+        '',
+        `— ${brandName()}`,
+    ].join('\n');
+
+    const preheader = `Your details code is ${code}`;
+    const inner = `
+<p style="margin:0 0 16px;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:17px;line-height:1.55;color:${C.text};">
+  Use this code to confirm your Gate Protocol details:
+</p>
+<p style="margin:0 0 20px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:32px;letter-spacing:0.2em;font-weight:700;color:${C.white};">
+  ${escapeHtml(code)}
+</p>
+<p style="margin:0;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:13px;line-height:1.55;color:${C.muted};">
+  Expires in 10 minutes. If you did not ask to change your details, ignore this email.
+</p>`;
+
+    const html = emailShell({ preheader, innerHtml: inner });
+
+    if (!key) {
+        console.warn('[email] RESEND_API_KEY not set; profile OTP for', to, 'code:', code);
+        return { ok: false, skipped: true };
+    }
+
+    const res = await fetch(RESEND_URL, {
+        method: 'POST',
+        headers: {
+            Authorization: `Bearer ${key}`,
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ from, to: [to], subject, html, text }),
+    });
+
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+        const err = typeof body?.message === 'string' ? body.message : JSON.stringify(body);
+        console.error('[email] Resend error (profile OTP):', res.status, err);
+        return { ok: false, error: err };
+    }
+    return { ok: true };
+}
+
 /** One-time code for organizer email sign-up / sign-in. */
 export async function sendOrganizerSignInCodeEmail(opts: {
     to: string;
@@ -1045,6 +1109,63 @@ export async function sendOrganizerSignInCodeEmail(opts: {
     if (!res.ok) {
         const err = typeof body?.message === 'string' ? body.message : JSON.stringify(body);
         console.error('[email] Resend error (organizer OTP):', res.status, err);
+        return { ok: false, error: err };
+    }
+    return { ok: true };
+}
+
+/** Tell a registered attendee that the host changed the event. */
+export async function sendEventUpdateEmail(opts: {
+    to: string;
+    attendeeName?: string | null;
+    event: Event;
+    changes: string[];
+}): Promise<MailResult> {
+    const key = process.env.RESEND_API_KEY?.trim();
+    const from = process.env.EMAIL_FROM?.trim() || DEFAULT_FROM;
+    const { to, attendeeName, event, changes } = opts;
+    const bn = brandName();
+    const eventUrl = `${appOrigin()}/?event=${encodeURIComponent(event.id)}`;
+    const who = attendeeName?.trim() || 'there';
+    const changeItems = changes.map((line) => `<li style="margin:0 0 8px;">${escapeHtml(line)}</li>`).join('');
+    const firstChange = (changes[0] || '').replace(/\s+/g, ' ').trim();
+    const subjectChange = firstChange.length > 80 ? `${firstChange.slice(0, 77)}...` : firstChange;
+    const subject = subjectChange ? `${event.name}: ${subjectChange}` : `${event.name} was updated`;
+    const preheader = changes.join(' ');
+    const inner = `
+<p style="margin:0 0 12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;color:${C.text};">
+  Hi ${escapeHtml(who)},
+</p>
+<p style="margin:0 0 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:${C.muted};">
+  The host changed <strong style="color:${C.text};">${escapeHtml(event.name)}</strong>. Here is exactly what changed:
+</p>
+<ul style="margin:0 0 16px;padding-left:18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:${C.text};">
+  ${changeItems}
+</ul>
+${bulletproofButtonHref(eventUrl, 'Open event')}
+<p style="margin:16px 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:${C.faint};">
+  ${escapeHtml(bn)} also saved this update in your app notifications.
+</p>`;
+    const html = emailShell({ preheader, innerHtml: inner });
+    const text = [`Hi ${who},`, '', `The host changed ${event.name}. Here is exactly what changed:`, ...changes.map((line) => `- ${line}`), '', eventUrl].join('\n');
+
+    if (!key) {
+        console.warn('[email] RESEND_API_KEY not set; skipping event update email to', to);
+        return { ok: false, skipped: true };
+    }
+
+    const res = await fetch(RESEND_URL, {
+        method: 'POST',
+        headers: {
+            Authorization: `Bearer ${key}`,
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ from, to: [to], subject, html, text }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+        const err = typeof body?.message === 'string' ? body.message : JSON.stringify(body);
+        console.error('[email] Resend error (event update):', res.status, err);
         return { ok: false, error: err };
     }
     return { ok: true };

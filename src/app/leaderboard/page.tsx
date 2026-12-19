@@ -3,7 +3,9 @@
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { BrandMark } from '@/components/BrandMark';
 import { PageFooter } from '@/components/PageFooter';
+import { GateLoader } from '@/components/GateLoader';
 
 type Tab = 'attendees' | 'organizers';
 
@@ -48,27 +50,8 @@ export default function LeaderboardPage() {
     return (
         <div className="min-h-screen bg-background text-foreground selection:bg-white selection:text-black flex flex-col">
             <nav className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-6 py-5 lg:px-12 bg-black/80 backdrop-blur-xl border-b border-white/5">
-                <Link href="/" className="flex items-center gap-3 cursor-pointer">
-                    <svg width="36" height="36" viewBox="0 0 28 28" fill="none">
-                        <defs>
-                            <filter id="lb-glow" x="-40%" y="-40%" width="180%" height="180%">
-                                <feGaussianBlur stdDeviation="1.2" result="blur" />
-                                <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
-                            </filter>
-                        </defs>
-                        <g filter="url(#lb-glow)">
-                            <rect x="1" y="1" width="26" height="26" rx="1.5" stroke="rgba(255,255,255,0.5)" strokeWidth="1" />
-                            <path d="M1 7 L1 1 L7 1" stroke="rgba(255,255,255,0.95)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                            <path d="M21 1 L27 1 L27 7" stroke="rgba(255,255,255,0.95)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                            <path d="M1 21 L1 27 L7 27" stroke="rgba(255,255,255,0.95)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                            <path d="M21 27 L27 27 L27 21" stroke="rgba(255,255,255,0.95)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                            <circle cx="14" cy="14" r="3" fill="rgba(255,255,255,1)" />
-                        </g>
-                    </svg>
-                    <div className="flex flex-col leading-none gap-[3px]">
-                        <span className="text-sm font-black tracking-[0.3em] uppercase text-white">GATE</span>
-                        <span className="text-[7px] font-bold tracking-[0.45em] uppercase text-white/70">Protocol</span>
-                    </div>
+                <Link href="/" aria-label="Gate Protocol" className="cursor-pointer">
+                    <BrandMark size={40} />
                 </Link>
                 <Link href="/" className="text-[9px] tracking-[0.3em] uppercase text-white/40 hover:text-white transition-colors font-bold">Back</Link>
             </nav>
@@ -110,10 +93,7 @@ export default function LeaderboardPage() {
                     </p>
 
                     {loading ? (
-                        <div className="py-16 text-center">
-                            <div className="inline-block w-6 h-6 border-2 border-white/15 border-t-white/80 rounded-full animate-spin" />
-                            <p className="text-[9px] tracking-[0.25em] uppercase text-white/35 mt-3">Loading…</p>
-                        </div>
+                        <GateLoader label="Loading leaderboard" />
                     ) : (
                         <AnimatePresence mode="wait">
                             {tab === 'attendees' ? (

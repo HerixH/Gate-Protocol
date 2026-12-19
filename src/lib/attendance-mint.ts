@@ -10,6 +10,7 @@ import {
     Keypair,
     nativeToScVal,
     Networks,
+    scValToNative,
     TransactionBuilder,
     xdr,
 } from '@stellar/stellar-sdk';
@@ -17,8 +18,11 @@ import { Api, Server as SorobanServer } from '@stellar/stellar-sdk/rpc';
 import { createPublicClient, createWalletClient, http, type Hex, type Chain } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { base, baseSepolia } from 'viem/chains';
-import { clientStellarNetwork } from '@/lib/stellar-client-config';
+import { clientStellarHorizonUrl, clientStellarNetwork } from '@/lib/stellar-client-config';
+import { baseExplorerTxUrl, explorerUrlForMint, stellarExplorerTxUrl } from '@/lib/explorer-urls';
 import { GATEFY_POAP_ABI } from '@/lib/gatefy-poap-abi';
+
+export { explorerUrlForMint, stellarExplorerTxUrl };
 
 export type MintChain = 'soroban' | 'base' | 'both' | 'off';
 
@@ -62,6 +66,9 @@ export function mintWantsBase(chain = attendanceMintChain()): boolean {
     return chain === 'base' || chain === 'both';
 }
 
+const TESTNET_ATTENDANCE_CONTRACT = 'CATITO3V5MFCGKA7NOLO4PJLIFEGYQ47QSVB2NOLTF7HOWDLY67B6OEJ';
+const TESTNET_ATTENDANCE_MINTER = 'GBDH542K3AF3WTRHPXIBH6IUQVJHJBZZ7FGGMUG7BBFWML46ZVEF6ERJ';
+
 function sorobanRpcUrl(): string {
     if (process.env.SOROBAN_RPC_URL?.trim()) return process.env.SOROBAN_RPC_URL.trim();
     return clientStellarNetwork() === 'testnet'
@@ -69,13 +76,26 @@ function sorobanRpcUrl(): string {
         : 'https://mainnet.sorobanrpc.com';
 }
 
-function networkPassphrase(): string {
-    return clientStellarNetwork() === 'testnet' ? Networks.TESTNET : Networks.PUBLIC;
+function sorobanContractId(): string {
+    const fromEnv = (process.env.SOROBAN_CONTRACT_ID || '').trim();
+    if (fromEnv) return fromEnv;
+    return clientStellarNetwork() === 'testnet' ? TESTNET_ATTENDANCE_CONTRACT : '';
 }
 
-export function stellarExplorerTxUrl(txHash: string): string {
-    const net = clientStellarNetwork() === 'testnet' ? 'testnet' : 'public';
-    return `https://stellar.expert/explorer/${net}/tx/${txHash}`;
+function sorobanMinterPublic(): string {
+    const secret = (process.env.STELLAR_MINTER_SECRET || '').trim();
+    if (secret) {
+        try {
+            return Keypair.fromSecret(secret).publicKey();
+        } catch {
+            /* Fall through to the known testnet minter. */
+        }
+    }
+    return clientStellarNetwork() === 'testnet' ? TESTNET_ATTENDANCE_MINTER : '';
+}
+
+function networkPassphrase(): string {
+    return clientStellarNetwork() === 'testnet' ? Networks.TESTNET : Networks.PUBLIC;
 }
 
 function baseChain(): Chain {
@@ -84,12 +104,6 @@ function baseChain(): Chain {
         .toLowerCase();
     if (raw === 'base' || raw === 'mainnet') return base;
     return baseSepolia;
-}
-
-function baseExplorerTxUrl(txHash: string): string {
-    const c = baseChain();
-    if (c.id === base.id) return `https://basescan.org/tx/${txHash}`;
-    return `https://sepolia.basescan.org/tx/${txHash}`;
 }
 
 function baseRpcUrl(): string {
@@ -135,11 +149,135 @@ function extractTokenId(meta: xdr.TransactionMeta | undefined): string {
     return '';
 }
 
+async function claimedOnSoroban(params: {
+    eventId: string;
+    stellarAddress: string;
+}): Promise<boolean> {
+    const contractId = sorobanContractId();
+    const minter = sorobanMinterPublic();
+    if (!contractId || !minter) return false;
+    try {
+        const server = new SorobanServer(sorobanRpcUrl());
+        const account = await server.getAccount(minter);
+        const contract = new Contract(contractId);
+        const tx = new TransactionBuilder(account, {
+            fee: BASE_FEE,
+            networkPassphrase: networkPassphrase(),
+        })
+            .addOperation(
+                contract.call(
+                    'has_claimed',
+                    Address.fromString(params.stellarAddress.trim()).toScVal(),
+                    nativeToScVal(params.eventId.slice(0, 64), { type: 'string' })
+                )
+            )
+            .setTimeout(30)
+            .build();
+        const sim = await server.simulateTransaction(tx);
+        if (!Api.isSimulationSuccess(sim) || !sim.result?.retval) return false;
+        return scValToNative(sim.result.retval) === true;
+    } catch (e) {
+        console.error('[attendance-mint] claim lookup failed:', e);
+        return false;
+    }
+}
+
+async function findExistingMintTx(params: {
+    eventId: string;
+    stellarAddress: string;
+}): Promise<{ txHash: string; tokenId: string } | null> {
+    const minter = sorobanMinterPublic();
+    if (!minter) return null;
+    const eventId = params.eventId.trim().toLowerCase();
+    const attendee = params.stellarAddress.trim().toUpperCase();
+    try {
+        const url = `${clientStellarHorizonUrl()}/accounts/${minter}/operations?order=desc&limit=200`;
+        const res = await fetch(url, { cache: 'no-store' });
+        if (!res.ok) return null;
+        const body = (await res.json()) as {
+            _embedded?: {
+                records?: Array<{
+                    type?: string;
+                    transaction_hash?: string;
+                    transaction_successful?: boolean;
+                    parameters?: Array<{ value?: string; type?: string }>;
+                }>;
+            };
+        };
+        const records = body._embedded?.records || [];
+        for (const op of records) {
+            if (op.type !== 'invoke_host_function' || !op.transaction_successful || !op.transaction_hash) {
+                continue;
+            }
+            const paramsList = op.parameters || [];
+            const fn = paramsList.find((item) => item.type === 'Sym');
+            if (!fn?.value) continue;
+            let fnName = '';
+            try {
+                fnName = String(scValToNative(xdr.ScVal.fromXDR(fn.value, 'base64')) || '');
+            } catch {
+                continue;
+            }
+            if (fnName !== 'mint') continue;
+            const addressParams = paramsList.filter((item) => item.type === 'Address' && item.value);
+            const eventParam = paramsList.find((item) => item.type === 'Str' && item.value);
+            if (addressParams.length < 2 || !eventParam?.value) continue;
+            let mintedTo = '';
+            let mintedEvent = '';
+            try {
+                mintedTo = Address.fromScVal(xdr.ScVal.fromXDR(addressParams[1].value || '', 'base64'))
+                    .toString()
+                    .toUpperCase();
+                mintedEvent = String(scValToNative(xdr.ScVal.fromXDR(eventParam.value, 'base64')) || '')
+                    .trim()
+                    .toLowerCase();
+            } catch {
+                continue;
+            }
+            if (mintedTo !== attendee || mintedEvent !== eventId) continue;
+
+            let tokenId = '';
+            try {
+                const server = new SorobanServer(sorobanRpcUrl());
+                const got = await server.getTransaction(op.transaction_hash);
+                if (got.status === Api.GetTransactionStatus.SUCCESS) {
+                    tokenId = extractTokenId(got.resultMetaXdr) || '';
+                }
+            } catch {
+                /* Hash is enough even if token lookup fails. */
+            }
+            return { txHash: op.transaction_hash, tokenId: tokenId || '1' };
+        }
+    } catch (e) {
+        console.error('[attendance-mint] existing mint lookup failed:', e);
+    }
+    return null;
+}
+
+async function recoverSorobanMint(params: {
+    eventId: string;
+    stellarAddress: string;
+}): Promise<MintOk | null> {
+    const existing = await findExistingMintTx(params);
+    if (existing) {
+        return {
+            ok: true,
+            chain: 'soroban',
+            txHash: existing.txHash,
+            tokenId: existing.tokenId,
+            explorerUrl: stellarExplorerTxUrl(existing.txHash),
+        };
+    }
+    const claimed = await claimedOnSoroban(params);
+    if (!claimed) return null;
+    return null;
+}
+
 async function mintOnSoroban(params: {
     eventId: string;
     stellarAddress: string;
 }): Promise<MintResult> {
-    const contractId = (process.env.SOROBAN_CONTRACT_ID || '').trim();
+    const contractId = sorobanContractId();
     const secret = (process.env.STELLAR_MINTER_SECRET || '').trim();
 
     if (!isStellarAddress(params.stellarAddress)) {
@@ -147,9 +285,15 @@ async function mintOnSoroban(params: {
             ok: false,
             chain: 'soroban',
             status: 'skipped',
-            error: 'Connect Freighter before mint so we can mint your Stellar proof.',
+            error: 'Connect a Stellar wallet before mint so we can mint your Stellar proof.',
         };
     }
+
+    const recovered = await recoverSorobanMint({
+        eventId: params.eventId,
+        stellarAddress: params.stellarAddress,
+    });
+    if (recovered) return recovered;
 
     if (
         process.env.NEXT_PUBLIC_DEV_MODE === 'true' &&
@@ -400,7 +544,7 @@ export async function mintAttendanceProof(params: {
     // Prefer a useful error (wallet missing vs failed)
     const err =
         (!isStellarAddress(stellarAddress) && !isEvmAddress(evmWallet)
-            ? 'Connect Freighter and/or a Base wallet to mint your proof.'
+            ? 'Connect a Stellar wallet and/or a Base wallet to mint your proof.'
             : null) ||
         (soroban.ok === false ? soroban.error : null) ||
         (baseMint.ok === false ? baseMint.error : null) ||
@@ -414,14 +558,3 @@ export async function mintAttendanceProof(params: {
     };
 }
 
-/** Explorer URL helper for persisted rows (client/API). */
-export function explorerUrlForMint(chain: string | null | undefined, txHash: string | null | undefined): string | null {
-    if (!txHash) return null;
-    const c = (chain || '').toLowerCase();
-    if (c === 'base') return baseExplorerTxUrl(txHash);
-    if (c === 'both' || c === 'soroban' || !c) {
-        if (txHash.startsWith('0x')) return baseExplorerTxUrl(txHash);
-        return stellarExplorerTxUrl(txHash);
-    }
-    return stellarExplorerTxUrl(txHash);
-}

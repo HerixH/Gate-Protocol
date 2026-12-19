@@ -21,6 +21,8 @@ import { sendRegistrationEmailsAfterSignup } from '@/lib/email';
 import { looksLikeBaseTxHash, looksLikeStellarTxHash } from '@/lib/stellar-payment';
 import { gate } from '@/protocol';
 import { stellarExplorerTxUrl } from '@/lib/attendance-mint';
+import { assertEmailWalletLock, saveAttendeeProfile } from '@/lib/attendee-profile';
+import { applyAttendeeSessionCookie, canReadAttendeeEmail } from '@/lib/attendee-session';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,16 +38,15 @@ async function alreadyRegisteredResponse(
     eventId: string,
     lookup: { email?: string; wallet?: string }
 ) {
-    const row = await getRegistrationForEvent(eventId, lookup);
     return NextResponse.json(
         {
             error: 'Already registered',
             alreadyRegistered: true,
             registered: true,
-            email: row?.email ?? lookup.email?.trim().toLowerCase() ?? null,
-            name: row?.name ?? null,
-            wallet: row?.wallet ?? lookup.wallet?.trim() ?? null,
-            paymentStatus: row?.paymentStatus ?? null,
+            email: lookup.email?.trim().toLowerCase() ?? null,
+            name: null,
+            wallet: null,
+            paymentStatus: null,
         },
         { status: 409 }
     );
@@ -160,7 +161,13 @@ async function resolvePaidTicketOpts(
 export async function POST(request: Request) {
     try {
         const body = await request.json();
-        const { eventId, wallet, email, name } = body;
+        const { eventId, email, name } = body;
+        const walletRaw = typeof body.wallet === 'string' ? body.wallet.trim() : '';
+        const stellarRaw = typeof body.stellarAddress === 'string' ? body.stellarAddress.trim() : '';
+        const wallet = walletRaw || stellarRaw;
+        if (wallet && !/^G[A-Z0-9]{55}$/i.test(wallet)) {
+            return NextResponse.json({ error: 'Enter a Stellar address that starts with G.' }, { status: 400 });
+        }
 
         if (!eventId) {
             return NextResponse.json({ error: 'Event ID is required' }, { status: 400 });
@@ -188,15 +195,13 @@ export async function POST(request: Request) {
         }
 
         const walletSignup = ev.isBlockchain !== false;
+        const walletLock = await assertEmailWalletLock(emailStr, wallet || null, { required: walletSignup });
+        if ('error' in walletLock) {
+            return NextResponse.json({ error: walletLock.error }, { status: 400 });
+        }
 
-        // Blockchain (wallet) signup — collect email + first name / org name (must run before email-only branch)
-        if (wallet) {
-            if (!walletSignup) {
-                return NextResponse.json(
-                    { error: 'This event uses email signup. Register with your email instead of a wallet.' },
-                    { status: 400 }
-                );
-            }
+        // Blockchain events require the wallet. Email events can register without one.
+        if (wallet && walletSignup) {
             if (!nameStr) {
                 return NextResponse.json(
                     { error: 'First name or organization name is required' },
@@ -211,7 +216,14 @@ export async function POST(request: Request) {
             }
             const cleanWallet = String(wallet).trim();
             if (await isRegistered(eventId, cleanWallet)) {
-                return alreadyRegisteredResponse(eventId, { wallet: cleanWallet });
+                const existing = await getRegistrationForEvent(eventId, { wallet: cleanWallet });
+                if (existing?.email && emailStr && existing.email.toLowerCase() === emailStr.toLowerCase()) {
+                    return alreadyRegisteredResponse(eventId, { email: emailStr, wallet: cleanWallet });
+                }
+                return NextResponse.json(
+                    { error: 'This wallet is already registered for this event.' },
+                    { status: 409 }
+                );
             }
             if (await isRegisteredByEmail(eventId, emailStr)) {
                 // Same person or same email — open their existing ticket instead of blocking.
@@ -243,6 +255,7 @@ export async function POST(request: Request) {
                 paid.payment
             );
             if (success) {
+                await saveAttendeeProfile({ name: nameStr, email: emailStr, wallet: cleanWallet }).catch(() => null);
                 let emailSent = false;
                 let emailSkipped = false;
                 let receiptSent: boolean | undefined;
@@ -271,30 +284,24 @@ export async function POST(request: Request) {
                 } catch (mailErr) {
                     console.error('Registration emails failed:', mailErr);
                 }
-                return NextResponse.json({
+                const created = NextResponse.json({
                     success: true,
                     registered: true,
                     paymentVerified: paid.paymentVerified === true,
+                    paymentTxHash: paid.payment?.txHash ?? null,
                     emailSent,
                     emailSkipped,
                     receiptSent,
                     confirmationSent,
                 });
+                applyAttendeeSessionCookie(created, emailStr);
+                return created;
             }
             return NextResponse.json({ error: 'Registration failed' }, { status: 500 });
         }
 
-        // Normal (email) signup for non-blockchain events
+        // Email signup — wallet optional. Connected wallets are stored with the email.
         if (emailStr) {
-            if (walletSignup) {
-                return NextResponse.json(
-                    {
-                        error:
-                            'This event requires wallet signup. Connect a wallet to register (email-only signup is disabled).',
-                    },
-                    { status: 400 }
-                );
-            }
             if (!nameStr) {
                 return NextResponse.json(
                     { error: 'First name or organization name is required' },
@@ -306,6 +313,17 @@ export async function POST(request: Request) {
             }
             if (await isRegisteredByEmail(eventId, emailStr)) {
                 return alreadyRegisteredResponse(eventId, { email: emailStr });
+            }
+            const embedWallet = wallet ? String(wallet).trim() : '';
+            if (embedWallet && (await isRegistered(eventId, embedWallet))) {
+                const existing = await getRegistrationForEvent(eventId, { wallet: embedWallet });
+                if (existing?.email && existing.email.toLowerCase() === emailStr.toLowerCase()) {
+                    return alreadyRegisteredResponse(eventId, { email: emailStr, wallet: embedWallet });
+                }
+                return NextResponse.json(
+                    { error: 'This wallet is already registered for this event.' },
+                    { status: 409 }
+                );
             }
 
             const paid = await resolvePaidTicketOpts(ev, price, body);
@@ -323,8 +341,19 @@ export async function POST(request: Request) {
                 );
             }
 
-            const success = await registerForEventWithEmail(eventId, emailStr, nameStr, paid.payment);
+            const success = await registerForEventWithEmail(
+                eventId,
+                emailStr,
+                nameStr,
+                paid.payment,
+                embedWallet || null
+            );
             if (success) {
+                await saveAttendeeProfile({
+                    name: nameStr,
+                    email: emailStr,
+                    wallet: embedWallet || null,
+                }).catch(() => null);
                 let emailSent = false;
                 let emailSkipped = false;
                 let receiptSent: boolean | undefined;
@@ -353,20 +382,23 @@ export async function POST(request: Request) {
                 } catch (mailErr) {
                     console.error('Registration emails failed:', mailErr);
                 }
-                return NextResponse.json({
+                const created = NextResponse.json({
                     success: true,
                     registered: true,
                     paymentVerified: paid.paymentVerified === true,
+                    paymentTxHash: paid.payment?.txHash ?? null,
                     emailSent,
                     emailSkipped,
                     receiptSent,
                     confirmationSent,
                 });
+                applyAttendeeSessionCookie(created, emailStr);
+                return created;
             }
             return NextResponse.json({ error: 'Registration failed' }, { status: 500 });
         }
 
-        return NextResponse.json({ error: 'Wallet or email is required' }, { status: 400 });
+        return NextResponse.json({ error: 'Name and email are required' }, { status: 400 });
     } catch (error) {
         console.error('Register POST error:', error);
         const dev = process.env.NODE_ENV === 'development';
@@ -388,15 +420,22 @@ export async function GET(request: Request) {
 
     if (email) {
         const row = await getRegistrationForEvent(eventId, { email });
+        const allowed = await canReadAttendeeEmail(email, eventId);
         return NextResponse.json(
             {
                 registered: !!row,
-                email: row?.email ?? null,
-                name: row?.name ?? null,
-                wallet: row?.wallet ?? null,
-                paymentStatus: row?.paymentStatus ?? null,
-                paymentTxHash: row?.paymentTxHash ?? null,
-                paymentReference: row?.paymentReference ?? null,
+                email: allowed ? row?.email ?? null : null,
+                name: allowed ? row?.name ?? null : null,
+                wallet: allowed ? row?.wallet ?? null : null,
+                paymentStatus: allowed ? row?.paymentStatus ?? null : null,
+                paymentTxHash: allowed ? row?.paymentTxHash ?? null : null,
+                paymentReference: allowed ? row?.paymentReference ?? null : null,
+                paymentExplorerUrl: allowed
+                    ? paymentExplorerForRail(
+                          row?.paymentTxHash?.startsWith('0x') ? 'base' : 'stellar',
+                          row?.paymentTxHash ?? undefined
+                      )
+                    : null,
             },
             { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } }
         );
@@ -415,6 +454,10 @@ export async function GET(request: Request) {
             paymentStatus: row?.paymentStatus ?? null,
             paymentTxHash: row?.paymentTxHash ?? null,
             paymentReference: row?.paymentReference ?? null,
+            paymentExplorerUrl: paymentExplorerForRail(
+                row?.paymentTxHash?.startsWith('0x') ? 'base' : 'stellar',
+                row?.paymentTxHash ?? undefined
+            ),
             wallet: row?.wallet ?? null,
         },
         { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } }

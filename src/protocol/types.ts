@@ -54,6 +54,9 @@ export type PublicEvent = {
     ticketAcceptUsdc?: boolean;
     /** False when guests register with email instead of a wallet. */
     isBlockchain?: boolean;
+    bannerUrl?: string;
+    isVip?: boolean;
+    vipTokenAddress?: string;
     cancelledAt?: string;
 };
 

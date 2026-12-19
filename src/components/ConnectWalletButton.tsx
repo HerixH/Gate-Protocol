@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { connectFreighter, disconnectFreighter, freighterAvailable } from '@/lib/stellar-freighter-pay';
 import { readStellarAddress, STELLAR_SESSION_EVENT } from '@/lib/stellar-session';
 import { isLikelyMobileDevice } from '@/lib/stellar-walletconnect';
@@ -18,17 +19,20 @@ type Props = {
     onStellarConnected?: (address: string) => void;
 };
 
-/** Connect / disconnect Freighter (extension on desktop, WalletConnect on mobile). */
+/** Connect / disconnect a Stellar wallet. The picker lists Varial and other Stellar wallets. */
 export function ConnectWalletButton({
     className = '',
     compact = false,
     fullWidth = false,
     onStellarConnected,
 }: Props) {
+    const router = useRouter();
+    const pathname = usePathname();
     const [stellar, setStellar] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [mobileHint, setMobileHint] = useState(false);
+    const onProfile = pathname === '/mine';
 
     useEffect(() => {
         const sync = () => setStellar(readStellarAddress());
@@ -53,8 +57,35 @@ export function ConnectWalletButton({
             setError(r.error);
             return;
         }
+        const session = await fetch('/api/attendee/session', { credentials: 'include', cache: 'no-store' })
+            .then((res) => res.json())
+            .catch(() => ({}));
+        if (session?.authenticated && session.email) {
+            const profile = await fetch(`/api/profile/attendee?email=${encodeURIComponent(session.email)}`, {
+                credentials: 'include',
+                cache: 'no-store',
+            })
+                .then((res) => res.json())
+                .catch(() => ({}));
+            const saved = await fetch('/api/profile/attendee', {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    email: session.email,
+                    name: profile.name || session.email.split('@')[0],
+                    wallet: r.address,
+                }),
+            }).then((res) => res.json());
+            if (saved.error) {
+                await disconnectFreighter();
+                setError(saved.error);
+                return;
+            }
+        }
         setStellar(r.address);
         onStellarConnected?.(r.address);
+        if (!onProfile) router.push('/mine');
     };
 
     const onDisconnect = async () => {
@@ -63,6 +94,10 @@ export function ConnectWalletButton({
         await disconnectFreighter();
         setStellar(null);
         setBusy(false);
+    };
+
+    const openProfile = () => {
+        if (!onProfile) router.push('/mine');
     };
 
     const btnClass = fullWidth
@@ -83,8 +118,11 @@ export function ConnectWalletButton({
                 <button
                     type="button"
                     disabled={busy}
-                    onClick={() => void onDisconnect()}
-                    title="Disconnect Freighter"
+                    onClick={() => {
+                        if (onProfile) void onDisconnect();
+                        else openProfile();
+                    }}
+                    title={onProfile ? 'Disconnect wallet' : 'View profile'}
                     className={disconnectClass}
                 >
                     {busy ? 'Disconnecting…' : `Stellar ${shortAddr(stellar)}`}
@@ -107,7 +145,7 @@ export function ConnectWalletButton({
                 <p
                     className={`text-[9px] text-white/40 leading-snug ${fullWidth ? '' : 'text-right'}`}
                 >
-                    Opens Freighter Mobile via WalletConnect
+                    Pick Varial, LOBSTR, xBull, Albedo, or another Stellar wallet
                 </p>
             ) : null}
             {error ? (

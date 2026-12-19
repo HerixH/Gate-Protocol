@@ -58,7 +58,7 @@ export async function GET() {
                     unpaidRegistrationCount,
                 };
             })
-            .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+            .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
         return NextResponse.json(withCounts, {
             headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' },

@@ -148,7 +148,7 @@ export async function getRegistrationForEvent(
             .from('registrations')
             .select('*')
             .eq('event_id', cleanEventId)
-            .eq('wallet', cleanWallet)
+            .ilike('wallet', cleanWallet)
             .maybeSingle();
         if (error) throw error;
         return data ? mapRegistrationRow(data) : null;
@@ -267,7 +267,7 @@ export async function registerForEvent(
     const cleanEventId = eventId.trim().toLowerCase();
     const cleanWallet = wallet.trim().toLowerCase();
 
-    const { data: existing } = await getSupabase().from('registrations').select('event_id').eq('event_id', cleanEventId).eq('wallet', cleanWallet).maybeSingle();
+    const { data: existing } = await getSupabase().from('registrations').select('event_id').eq('event_id', cleanEventId).ilike('wallet', cleanWallet).maybeSingle();
     if (existing) return false;
 
     const email = details?.email?.trim().toLowerCase();
@@ -289,7 +289,10 @@ export async function registerForEvent(
 
     const { error } = await getSupabase().from('registrations').insert(insertRow);
     if (error) {
-        if (isUniquePaymentError(error)) throw new Error('This payment proof was already used for another registration.');
+        const kind = uniqueErrorKind(error);
+        if (kind === 'wallet') throw new Error('This wallet is already registered for this event.');
+        if (kind === 'email') throw new Error('This email is already registered for this event.');
+        if (kind === 'payment') throw new Error('This payment proof was already used for another registration.');
         throw error;
     }
     return true;
@@ -304,14 +307,20 @@ export async function registerForEventWithEmail(
         mobileRef?: string;
         rail?: 'base' | 'stellar' | 'stepay';
         stepayCheckoutId?: string;
-    }
+    },
+    wallet?: string | null
 ): Promise<boolean> {
     if (!isSupabaseConfigured) throw new Error('Supabase not configured. Add NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.');
     const cleanEventId = eventId.trim().toLowerCase();
     const cleanEmail = email.trim().toLowerCase();
+    const cleanWallet = wallet?.trim().toLowerCase() || '';
 
     const { data: existing } = await getSupabase().from('registrations').select('event_id').eq('event_id', cleanEventId).ilike('email', cleanEmail).maybeSingle();
     if (existing) return false;
+    if (cleanWallet) {
+        const { data: walletTaken } = await getSupabase().from('registrations').select('event_id').eq('event_id', cleanEventId).ilike('wallet', cleanWallet).maybeSingle();
+        if (walletTaken) return false;
+    }
 
     const pay = paymentInsertFields(payment);
 
@@ -319,6 +328,7 @@ export async function registerForEventWithEmail(
         event_id: cleanEventId,
         email: cleanEmail,
         name: name?.trim() || null,
+        ...(cleanWallet ? { wallet: cleanWallet } : {}),
     };
     if (pay.payment_status !== 'none') {
         insertRow.payment_status = pay.payment_status;
@@ -329,16 +339,28 @@ export async function registerForEventWithEmail(
 
     const { error } = await getSupabase().from('registrations').insert(insertRow);
     if (error) {
-        if (isUniquePaymentError(error)) throw new Error('This payment proof was already used for another registration.');
+        const kind = uniqueErrorKind(error);
+        if (kind === 'wallet') throw new Error('This wallet is already registered for this event.');
+        if (kind === 'email') throw new Error('This email is already registered for this event.');
+        if (kind === 'payment') throw new Error('This payment proof was already used for another registration.');
         throw error;
     }
     return true;
 }
 
-function isUniquePaymentError(err: { code?: string; message?: string }): boolean {
-    if (err.code === '23505') return true;
+function uniqueErrorKind(err: { code?: string; message?: string }): 'wallet' | 'email' | 'payment' | null {
+    if (err.code !== '23505') return null;
     const m = (err.message ?? '').toLowerCase();
-    return m.includes('unique_registration_payment') || m.includes('payment_tx_hash') || m.includes('payment_reference');
+    if (m.includes('unique_registration_wallet') || m.includes('wallet')) return 'wallet';
+    if (m.includes('unique_registration_email') || m.includes('email')) return 'email';
+    if (m.includes('unique_registration_payment') || m.includes('payment_tx_hash') || m.includes('payment_reference')) {
+        return 'payment';
+    }
+    return 'payment';
+}
+
+function isUniquePaymentError(err: { code?: string; message?: string }): boolean {
+    return uniqueErrorKind(err) === 'payment';
 }
 
 export async function isRegistered(eventId: string, wallet: string): Promise<boolean> {
@@ -346,7 +368,7 @@ export async function isRegistered(eventId: string, wallet: string): Promise<boo
     const cleanEventId = eventId.trim().toLowerCase();
     const cleanWallet = wallet.trim().toLowerCase();
 
-    const { data } = await getSupabase().from('registrations').select('event_id').eq('event_id', cleanEventId).eq('wallet', cleanWallet).maybeSingle();
+    const { data } = await getSupabase().from('registrations').select('event_id').eq('event_id', cleanEventId).ilike('wallet', cleanWallet).maybeSingle();
     return !!data;
 }
 

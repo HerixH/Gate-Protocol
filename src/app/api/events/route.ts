@@ -7,6 +7,7 @@ import { sendOrganizerEventCreatedEmail } from '@/lib/email';
 import { findEventByIdCaseInsensitive, requireOrganizerSessionForEvent } from '@/lib/organizer-access';
 import { getOrganizerSessionFromCookies } from '@/lib/organizer-auth';
 import { isPast, isUpcoming } from '@/lib/event-status';
+import { describeEventChanges, notifyAttendeesOfEventChange } from '@/lib/event-change-notify';
 
 export const dynamic = 'force-dynamic';
 
@@ -380,6 +381,15 @@ export async function PATCH(request: Request) {
         const updated = await updateEventById(event.id, patch);
         if (!updated) {
             return NextResponse.json({ error: 'Event not found' }, { status: 404 });
+        }
+
+        const changes = describeEventChanges(event, updated, patch);
+        if (changes.length) {
+            try {
+                await notifyAttendeesOfEventChange(updated, changes);
+            } catch (notifyError) {
+                console.error('PATCH /api/events notify attendees', notifyError);
+            }
         }
 
         return NextResponse.json(updated, {

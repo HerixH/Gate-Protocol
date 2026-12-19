@@ -6,7 +6,10 @@ import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { useAccount, useSignMessage } from 'wagmi';
 import { motion, AnimatePresence } from 'framer-motion';
 import { QRCodeCanvas } from 'qrcode.react';
+import { BrandMark } from '@/components/BrandMark';
+import { HostChatsPanel } from '@/components/HostChatsPanel';
 import { ConnectWalletButton } from '@/components/ConnectWalletButton';
+import { GateLoader } from '@/components/GateLoader';
 import { readStellarAddress } from '@/lib/stellar-session';
 import {
     eventAcceptsMobileMoney,
@@ -426,11 +429,8 @@ function OrganizerDashboardInner() {
     return (
         <div className="min-h-screen bg-background text-foreground grid-bg flex flex-col">
             <header className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between gap-2 px-4 py-3.5 sm:px-8 border-b border-white/5 bg-black/80 backdrop-blur-xl">
-                <Link
-                    href="/"
-                    className="text-[10px] font-black tracking-[0.18em] sm:tracking-[0.25em] uppercase text-white/80 hover:text-white shrink-0"
-                >
-                    Gate Protocol
+                <Link href="/" aria-label="Gate Protocol" className="shrink-0">
+                    <BrandMark size={40} />
                 </Link>
                 <nav className="hidden sm:flex items-center gap-4 sm:gap-6 min-w-0">
                     <Link href="/#events" className="text-[8px] tracking-[0.2em] uppercase text-white/40 hover:text-white font-bold">
@@ -443,7 +443,7 @@ function OrganizerDashboardInner() {
                         compact
                         onStellarConnected={(addr) => {
                             setStellarAddress(addr);
-                            showToast('Freighter connected');
+                            showToast('Stellar wallet connected');
                         }}
                     />
                 </div>
@@ -499,7 +499,7 @@ function OrganizerDashboardInner() {
                     </div>
 
                     {sessionLoading ? (
-                        <p className="text-[10px] uppercase tracking-widest text-white/35">Checking host session…</p>
+                        <GateLoader label="Checking host session" />
                     ) : !signedIn ? (
                         <div className="border border-white/10 bg-white/[0.02] p-6 sm:p-8 space-y-6 max-w-xl">
                             <div>
@@ -513,19 +513,18 @@ function OrganizerDashboardInner() {
                                     Stellar wallet
                                 </p>
                                 <p className="text-[10px] text-white/50 leading-relaxed">
-                                    Connect <strong className="text-white/70">Freighter</strong> for Stellar payments
-                                    and minting. Host sign-in uses the email code below.
+                                    Connect a Stellar wallet for payments and minting. Host sign-in uses the email code below.
                                 </p>
                                 <ConnectWalletButton
                                     fullWidth
                                     onStellarConnected={(addr) => {
                                         setStellarAddress(addr);
-                                        showToast('Freighter connected');
+                                        showToast('Stellar wallet connected');
                                     }}
                                 />
                                 {stellarAddress ? (
                                     <p className="text-[9px] font-mono text-violet-300/90 break-all">
-                                        Freighter · {stellarAddress.slice(0, 6)}…{stellarAddress.slice(-6)}
+                                        Stellar · {stellarAddress.slice(0, 6)}…{stellarAddress.slice(-6)}
                                     </p>
                                 ) : null}
                             </div>
@@ -785,9 +784,7 @@ function OrganizerDashboardInner() {
                             <div className="grid lg:grid-cols-[minmax(0,380px)_1fr] gap-6 items-start">
                                 <div className="space-y-2 max-h-[70vh] overflow-y-auto pr-0.5">
                                     {loading && events.length === 0 ? (
-                                        <p className="p-10 text-center text-[10px] uppercase text-white/25 animate-pulse">
-                                            Loading…
-                                        </p>
+                                        <GateLoader label="Loading events" />
                                     ) : filteredEvents.length === 0 ? (
                                         <div className="p-10 text-center space-y-3 border border-white/10">
                                             <p className="text-[10px] uppercase text-white/25">No events in this filter</p>
@@ -1528,6 +1525,7 @@ function OrganizerDashboardInner() {
                             >
                                 {loading ? 'Refreshing…' : 'Refresh all events'}
                             </button>
+                            <HostChatsPanel />
                         </>
                     )}
                 </div>
@@ -1621,7 +1619,9 @@ function RosterColumn({
             </div>
             <ul className="max-h-[220px] overflow-y-auto">
                 {loading ? (
-                    <li className="p-4 text-center text-[9px] text-white/20 animate-pulse">Loading…</li>
+                    <li>
+                        <GateLoader label="Loading roster" className="py-6" />
+                    </li>
                 ) : count === 0 ? (
                     <li className="p-4 text-center text-[9px] text-white/25">{empty}</li>
                 ) : (
@@ -1635,11 +1635,7 @@ function RosterColumn({
 export function OrganizerDashboard() {
     return (
         <Suspense
-            fallback={
-                <div className="min-h-screen flex items-center justify-center text-[10px] uppercase tracking-widest text-white/30">
-                    Loading dashboard…
-                </div>
-            }
+            fallback={<GateLoader fullScreen label="Loading host dashboard" />}
         >
             <OrganizerDashboardInner />
         </Suspense>

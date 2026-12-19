@@ -22,7 +22,7 @@ type Props = {
 
 /**
  * Stellar USDC pay panel (wallet connect → pay → parent gets tx hash).
- * Desktop: Freighter extension. Mobile: WalletConnect → Freighter Mobile.
+ * The wallet picker supports Varial and other Stellar wallets.
  */
 export function StellarPayPanel({ amountUsdc, memoHint, onPaid, onConnected, disabled }: Props) {
     const [busy, setBusy] = useState(false);
@@ -111,8 +111,8 @@ export function StellarPayPanel({ amountUsdc, memoHint, onPaid, onConnected, dis
             ) : (
                 <p className="text-[12px] leading-relaxed text-white/50">
                     {mobileHint
-                        ? 'On a phone, pick Freighter in the prompt. The Freighter app opens for approval.'
-                        : 'Connect Freighter, then pay. The transaction hash fills in automatically.'}
+                        ? 'Pick your Stellar wallet, then approve the payment in that app.'
+                        : 'Connect a Stellar wallet, then pay. The transaction hash fills in automatically.'}
                 </p>
             )}
             {!treasury ? (

@@ -1,0 +1,54 @@
+{
+  "expo": {
+    "name": "Gate Protocol",
+    "slug": "gate-protocol",
+    "scheme": "gateprotocol",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "plugins": [
+      "expo-router",
+      "expo-web-browser",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Gate Protocol uses the camera to scan the event QR at the door."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Gate Protocol uses your location to show events near you."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Gate Protocol uses your photos so you can add an event banner.",
+          "cameraPermission": "Gate Protocol uses the camera so you can take an event banner photo.",
+          "microphonePermission": false
+        }
+      ]
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "xyz.gateprotocol.app"
+    },
+    "android": {
+      "package": "xyz.gateprotocol.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#000000",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "apiUrl": "https://gatefy.vercel.app"
+    }
+  }
+}

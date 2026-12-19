@@ -213,6 +213,21 @@ export async function updateAttendanceMint(params: {
     if (!isSupabaseConfigured) return;
     const supabase = getSupabase();
     const eventId = params.eventId.trim().toLowerCase();
+    if (params.mintStatus !== 'minted') {
+        const current = (await getAttendance()).find((row) => {
+            if (String(row.eventId || '').toLowerCase() !== eventId) return false;
+            if (params.email && (row.email || '').toLowerCase() === params.email.trim().toLowerCase()) return true;
+            if (params.wallet && (row.wallet || '').toLowerCase() === params.wallet.trim().toLowerCase()) return true;
+            return false;
+        });
+        if (
+            current &&
+            (current.mintStatus || '').toLowerCase() === 'minted' &&
+            (current.mintTxHash || current.mintBaseTxHash)
+        ) {
+            return;
+        }
+    }
     const patch: Record<string, string | null> = {
         mint_chain: params.mintChain,
         mint_status: params.mintStatus,
@@ -228,20 +243,19 @@ export async function updateAttendanceMint(params: {
         patch.mint_base_token_id = params.mintBaseTokenId;
     }
 
-    if (params.wallet) {
-        await supabase
-            .from('attendance')
-            .update(patch)
-            .eq('event_id', eventId)
-            .eq('wallet', params.wallet.toLowerCase());
-        return;
-    }
     if (params.email) {
         await supabase
             .from('attendance')
             .update(patch)
             .eq('event_id', eventId)
             .ilike('email', params.email.trim().toLowerCase());
+    }
+    if (params.wallet) {
+        await supabase
+            .from('attendance')
+            .update(patch)
+            .eq('event_id', eventId)
+            .eq('wallet', params.wallet.toLowerCase());
     }
 }
 

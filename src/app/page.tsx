@@ -20,7 +20,10 @@ import { EventLocationField } from '@/components/EventLocationField';
 import { DatetimePickerField } from '@/components/DatetimePickerField';
 import { EventsNearMe } from '@/components/EventsNearMe';
 import { AttendeeDiscover } from '@/components/AttendeeDiscover';
+import { GateLoader } from '@/components/GateLoader';
+import { BrandMark } from '@/components/BrandMark';
 import { connectFreighter } from '@/lib/stellar-freighter-pay';
+import { publicMintPendingCopy } from '@/lib/mint-copy';
 import { readStellarAddress, STELLAR_SESSION_EVENT } from '@/lib/stellar-session';
 import {
   isEventOrganizer,
@@ -68,6 +71,7 @@ function writeRegCache(eventId: string, data: { email: string; name?: string | n
   });
   try {
     localStorage.setItem(regCacheKey(eventId), payload);
+    localStorage.setItem('gatefy-attendee', payload);
   } catch {
     /* ignore */
   }
@@ -183,6 +187,7 @@ function HomeContent() {
   const [scannerStatus, setScannerStatus] = useState<string | null>(null);
   const verifyInFlightRef = useRef(false);
   const [events, setEvents] = useState<Event[]>([]);
+  const [eventsLoading, setEventsLoading] = useState(true);
   const [showCreateEvent, setShowCreateEvent] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
   const [createdEvent, setCreatedEvent] = useState<Event | null>(null); // shown after creation
@@ -261,6 +266,8 @@ function HomeContent() {
     email?: string | null;
     name?: string | null;
     wallet?: string | null;
+    paymentTxHash?: string | null;
+    paymentExplorerUrl?: string | null;
   } | null>(null);
   const [databaseConfigured, setDatabaseConfigured] = useState<boolean | null>(null);
   /** Draft for “Sign in as organizer” (email OTP). */
@@ -331,6 +338,7 @@ function HomeContent() {
       if (q) {
         const res = await fetch(`/api/register?eventId=${encodeURIComponent(opts.eventId)}&${q}`, {
           cache: 'no-store',
+          credentials: 'include',
         });
         const data = await res.json();
         if (data.registered) {
@@ -362,7 +370,7 @@ function HomeContent() {
       if (email) {
         const vRes = await fetch(
           `/api/events/verified?eventId=${encodeURIComponent(opts.eventId)}&email=${encodeURIComponent(email)}`,
-          { cache: 'no-store' }
+          { cache: 'no-store', credentials: 'include' }
         );
         applyVerifiedResponse(await vRes.json());
       } else if (wallet) {
@@ -445,6 +453,7 @@ function HomeContent() {
     try {
       const res = await fetch('/api/register/claim/verify', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           eventId: ticketClaim.eventId,
@@ -487,18 +496,11 @@ function HomeContent() {
     data.error === 'Already registered' ||
     data.error === 'This email is already registered for this event';
 
-  const mintChainLabel = (chain?: string | null) => {
-    const c = (chain || '').toLowerCase();
-    if (c === 'base') return 'Base';
-    if (c === 'both') return 'Stellar & Base';
-    return 'Stellar';
-  };
-
   const mintProofForSelectedEvent = async () => {
     if (!selectedEvent) return;
     const stellar = stellarAddress || readStellarAddress();
     if (!stellar) {
-      showWalletToast('Connect Freighter first.');
+      showWalletToast('Connect a Stellar wallet first.');
       return;
     }
     const email = eventRegProfile?.email || readRegCache(selectedEvent.id)?.email;
@@ -537,7 +539,7 @@ function HomeContent() {
         showWalletToast(
           data.alreadyMinted
             ? 'Proof already minted.'
-            : `Minted on ${mintChainLabel(data.chain)}.`
+            : 'Minted on-chain.'
         );
       } else {
         setUserMint((prev) => ({
@@ -715,14 +717,14 @@ function HomeContent() {
       setRosterLoadError(null);
     }
 
-    // For non-blockchain events: restore local email hint, then confirm against Supabase
-    if (selectedEvent.isBlockchain === false && typeof window !== 'undefined') {
+    // Restore local email hint, then confirm against Supabase. Wallet is optional.
+    if (typeof window !== 'undefined') {
       const parsed = readRegCache(selectedEvent.id);
       if (parsed) {
         try {
           const email = parsed.email;
           if (email) {
-            fetch(`/api/register?eventId=${selectedEvent.id}&email=${encodeURIComponent(email)}`, { cache: 'no-store' })
+            fetch(`/api/register?eventId=${selectedEvent.id}&email=${encodeURIComponent(email)}`, { cache: 'no-store', credentials: 'include' })
               .then((r) => r.json())
               .then((data) => {
                 if (data.registered) {
@@ -731,6 +733,8 @@ function HomeContent() {
                     email: data.email ?? email,
                     name: data.name ?? parsed.name ?? null,
                     wallet: data.wallet ?? null,
+                    paymentTxHash: data.paymentTxHash ?? null,
+                    paymentExplorerUrl: data.paymentExplorerUrl ?? null,
                   });
                   writeRegCache(selectedEvent.id, {
                     email: data.email ?? email,
@@ -738,7 +742,7 @@ function HomeContent() {
                   });
                   return fetch(
                     `/api/events/verified?eventId=${selectedEvent.id}&email=${encodeURIComponent(email)}`,
-                    { cache: 'no-store' }
+                    { cache: 'no-store', credentials: 'include' }
                   )
                     .then((r2) => r2.json())
                     .then((v) => applyVerifiedResponse(v));
@@ -888,6 +892,8 @@ function HomeContent() {
     } catch (e) {
       console.error(e);
       return [];
+    } finally {
+      setEventsLoading(false);
     }
   };
 
@@ -916,9 +922,7 @@ function HomeContent() {
       return;
     }
     setStellarAddress(r.address);
-    showWalletToast(
-      r.mode === 'walletconnect' ? 'Freighter Mobile connected' : 'Freighter connected'
-    );
+    showWalletToast('Stellar wallet connected');
   };
 
   const signInHostWallet = async () => {
@@ -1007,8 +1011,36 @@ function HomeContent() {
       showWalletToast(msg);
       return;
     }
-    if (!emailMode && !address && !regEmail) {
-      const msg = 'Connect your wallet (or enter your registration email) to verify attendance.';
+    let ticketWallet = eventRegProfile?.wallet || '';
+    if (regEmail && ev?.id) {
+      try {
+        const reg = await fetch(
+          `/api/register?eventId=${encodeURIComponent(ev.id)}&email=${encodeURIComponent(regEmail)}`,
+          { credentials: 'include', cache: 'no-store' }
+        ).then((r) => r.json());
+        if (typeof reg?.wallet === 'string' && reg.wallet.trim()) ticketWallet = reg.wallet;
+      } catch {
+        /* Server check-in still enforces the ticket wallet. */
+      }
+    }
+    const connectedStellar = (stellarAddress || readStellarAddress() || '').trim().toUpperCase();
+    const lockedTicketWallet = /^G[A-Z0-9]{55}$/i.test(ticketWallet.trim())
+      ? ticketWallet.trim().toUpperCase()
+      : '';
+    if (lockedTicketWallet && !connectedStellar) {
+      const msg = 'Connect the Stellar wallet on this ticket to check in.';
+      setScannerStatus(msg);
+      showWalletToast(msg);
+      return;
+    }
+    if (lockedTicketWallet && connectedStellar !== lockedTicketWallet) {
+      const msg = 'This ticket is locked to a different wallet.';
+      setScannerStatus(msg);
+      showWalletToast(msg);
+      return;
+    }
+    if (!emailMode && !connectedStellar) {
+      const msg = 'Connect the Stellar wallet you used to register.';
       setScannerStatus(msg);
       showWalletToast(msg);
       return;
@@ -1061,6 +1093,15 @@ function HomeContent() {
         if (regEmail && ev?.id) {
           writeRegCache(ev.id, { email: regEmail, name: eventRegProfile?.name ?? null });
         }
+        if (result.paymentTxHash) {
+          setEventRegProfile((prev) => ({
+            email: prev?.email ?? regEmail ?? null,
+            name: prev?.name ?? null,
+            wallet: prev?.wallet ?? null,
+            paymentTxHash: result.paymentTxHash,
+            paymentExplorerUrl: prev?.paymentExplorerUrl ?? null,
+          }));
+        }
         if (result.mint?.ok) {
           setUserMint({
             minted: true,
@@ -1081,6 +1122,10 @@ function HomeContent() {
           });
         }
         if (result.alreadyVerified) {
+          if (result.mint?.ok) {
+            setMintReceipt(result.mint);
+            setMinted(true);
+          }
           showWalletToast(result.message || 'You have already verified attendance for this event.');
         } else {
           setMintReceipt(result.mint ?? null);
@@ -1088,7 +1133,7 @@ function HomeContent() {
           if (result.mint?.ok) {
             showWalletToast(result.message || 'Attendance verified and minted on Stellar.');
           } else if (result.mint?.error) {
-            showWalletToast(`Checked in. Mint: ${result.mint.error}`);
+            showWalletToast(publicMintPendingCopy(result.mint.error));
           } else {
             showWalletToast(result.message || 'Attendance verified.');
           }
@@ -1525,7 +1570,7 @@ function HomeContent() {
         try {
           const res = await fetch(
             `/api/register?eventId=${encodeURIComponent(eventId)}&email=${encodeURIComponent(email)}`,
-            { cache: 'no-store' }
+            { cache: 'no-store', credentials: 'include' }
           );
           const data = await res.json();
           if (data.registered) {
@@ -2022,9 +2067,7 @@ function HomeContent() {
               </div>
               <div className="max-h-[280px] overflow-y-auto border border-white/[0.06] bg-white/[0.02] rounded">
                 {loadingAttendees ? (
-                  <div className="p-4 text-center">
-                    <span className="text-[10px] uppercase tracking-widest text-white/20 animate-pulse">Loading...</span>
-                  </div>
+                  <GateLoader label="Loading check-ins" className="py-6" />
                 ) : filteredAttendees.length > 0 ? (
                   <div className="divide-y divide-white/[0.04]">
                     {filteredAttendees.map((a, i) => {
@@ -2110,9 +2153,7 @@ function HomeContent() {
               </div>
               <div className="max-h-[280px] overflow-y-auto border border-white/[0.06] bg-white/[0.02] rounded">
                 {loadingAttendees ? (
-                  <div className="p-4 text-center">
-                    <span className="text-[10px] uppercase tracking-widest text-white/20 animate-pulse">Loading...</span>
-                  </div>
+                  <GateLoader label="Loading registrations" className="py-6" />
                 ) : unverified.length > 0 ? (
                     <div className="divide-y divide-white/[0.04]">
                       {unverified.map((r, i) => (
@@ -2189,10 +2230,6 @@ function HomeContent() {
     if (!selectedEvent) return;
     const stellar = stellarAddress || readStellarAddress();
     const registerWallet = address || stellar;
-    if (!registerWallet) {
-      showWalletToast('Connect Freighter to register — use Connect Wallet in the top right.');
-      return;
-    }
     const nameTrim = blockchainSignupName.trim();
     const emailTrim = blockchainSignupEmail.trim();
     if (!nameTrim) {
@@ -2201,6 +2238,10 @@ function HomeContent() {
     }
     if (!emailTrim) {
       showWalletToast('Enter your email.');
+      return;
+    }
+    if (!registerWallet) {
+      showWalletToast('Connect the Stellar wallet for this event. It stays locked to this email.');
       return;
     }
     const price = selectedEvent.ticketPriceUsdc ?? 0;
@@ -2218,13 +2259,13 @@ function HomeContent() {
     if (useStellar && !stellarPayTxHash.trim()) {
       showWalletToast(
         useStepay
-          ? 'Pay with Freighter (Stellar) first, then register — or use Mobile money below.'
-          : 'Pay with Freighter (Stellar) first, then register.'
+          ? 'Pay with your Stellar wallet first, then register — or use Mobile money below.'
+          : 'Pay with your Stellar wallet first, then register.'
       );
       return;
     }
     if (useStellar && !stellar) {
-      showWalletToast('Connect Freighter to pay on Stellar.');
+      showWalletToast('Connect a Stellar wallet to pay.');
       return;
     }
     setRegistering(true);
@@ -2232,10 +2273,11 @@ function HomeContent() {
       const paymentTxHash = useStellar ? stellarPayTxHash.trim() : undefined;
       const res = await fetch('/api/register', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           eventId: selectedEvent.id,
-          wallet: registerWallet,
+          ...(registerWallet ? { wallet: registerWallet } : {}),
           ...(stellar ? { stellarAddress: stellar } : {}),
           email: emailTrim,
           name: nameTrim,
@@ -2254,10 +2296,12 @@ function HomeContent() {
           showWalletToast('Registered successfully.');
         }
         setIsUserRegistered(true);
+        writeRegCache(selectedEvent.id, { email: emailTrim, name: nameTrim });
         setEventRegProfile({
           email: emailTrim,
           name: nameTrim,
-          wallet: address,
+          wallet: registerWallet || null,
+          paymentTxHash: data.paymentTxHash ?? paymentTxHash ?? null,
         });
         const list = await fetchEvents();
         const updated = list.find((e) => e.id === selectedEvent.id);
@@ -2321,8 +2365,8 @@ function HomeContent() {
       if (stellarOk && !stellarPayTxHash.trim()) {
         showWalletToast(
           stepayOk
-            ? 'Pay with Freighter (Stellar) below, then tap Register — or use Mobile money.'
-            : 'Pay with Freighter (Stellar) below, then tap Register.'
+            ? 'Pay with your Stellar wallet below, then tap Register — or use Mobile money.'
+            : 'Pay with your Stellar wallet below, then tap Register.'
         );
         return;
       }
@@ -2331,11 +2375,15 @@ function HomeContent() {
     try {
       const res = await fetch('/api/register', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           eventId: selectedEvent.id,
           email,
           name: nameTrim,
+          ...((stellarAddress || readStellarAddress())
+            ? { wallet: stellarAddress || readStellarAddress() || undefined }
+            : {}),
           ...(price > 0 && stellarPayTxHash.trim()
             ? {
                 paymentTxHash: stellarPayTxHash.trim(),
@@ -2361,7 +2409,8 @@ function HomeContent() {
         setEventRegProfile({
           email,
           name: nameTrim,
-          wallet: null,
+          wallet: stellarAddress || readStellarAddress() || null,
+          paymentTxHash: data.paymentTxHash ?? (stellarPayTxHash.trim() || null),
         });
         const list = await fetchEvents();
         const updated = list.find((e) => e.id === selectedEvent.id);
@@ -2385,32 +2434,15 @@ function HomeContent() {
   return (
     <div className="min-h-screen w-full max-w-[100vw] bg-background text-foreground grid-bg selection:bg-white selection:text-black overflow-x-clip">
       {/* Header / Navigation — mobile: brand + menu + wallet; desktop: full nav */}
-      <header className="fixed top-0 left-0 right-0 z-50 pointer-events-none bg-gradient-to-b from-black via-black/90 to-transparent">
-        <div className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-12 lg:py-6">
+      <header className="fixed top-0 left-0 right-0 z-50 pointer-events-none bg-gradient-to-b from-black via-black/95 to-transparent border-b border-white/[0.06]">
+        <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-12 lg:py-4">
           <Link
             href="/"
             onClick={() => setMobileNavOpen(false)}
-            className="flex items-center gap-2 sm:gap-3 pointer-events-auto cursor-pointer group shrink-0 min-w-0"
+            aria-label="Gate Protocol"
+            className="pointer-events-auto cursor-pointer shrink-0"
           >
-            <svg width="28" height="28" viewBox="0 0 28 28" fill="none" className="shrink-0 sm:w-9 sm:h-9">
-              <defs>
-                <filter id="nav-glow" x="-40%" y="-40%" width="180%" height="180%">
-                  <feGaussianBlur stdDeviation="1.2" result="blur" />
-                  <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
-                </filter>
-              </defs>
-              <g filter="url(#nav-glow)">
-                <rect x="1" y="1" width="26" height="26" rx="1.5" stroke="rgba(255,255,255,0.5)" strokeWidth="1" />
-                <path d="M1 7 L1 1 L7 1" stroke="rgba(255,255,255,0.95)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                <path d="M21 1 L27 1 L27 7" stroke="rgba(255,255,255,0.95)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                <path d="M1 21 L1 27 L7 27" stroke="rgba(255,255,255,0.95)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                <path d="M21 27 L27 27 L27 21" stroke="rgba(255,255,255,0.95)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                <circle cx="14" cy="14" r="3" fill="rgba(255,255,255,1)" />
-              </g>
-            </svg>
-            <span className="text-[13px] sm:text-[10px] lg:text-xs font-semibold tracking-[0.06em] sm:tracking-[0.14em] text-white group-hover:text-white/90">
-              Gate <span className="text-white/65 font-medium">Protocol</span>
-            </span>
+            <BrandMark size={40} />
           </Link>
 
           <nav className="hidden md:flex flex-1 items-center justify-center gap-6 lg:gap-8 pointer-events-auto">
@@ -2425,6 +2457,12 @@ function HomeContent() {
               className="text-[9px] tracking-[0.28em] uppercase text-white/55 hover:text-white transition-colors font-bold whitespace-nowrap"
             >
               About
+            </Link>
+            <Link
+              href="/mine"
+              className="text-[9px] tracking-[0.28em] uppercase text-white/55 hover:text-white transition-colors font-bold whitespace-nowrap"
+            >
+              Mine
             </Link>
             <Link
               href="/leaderboard"
@@ -2489,6 +2527,7 @@ function HomeContent() {
               <nav className="flex flex-col" aria-label="Mobile">
                 {[
                   { label: 'Events', href: '/#events' },
+                  { label: 'Mine', href: '/mine' },
                   { label: 'About', href: '/about' },
                   { label: 'Leaderboard', href: '/leaderboard' },
                   { label: 'Host dashboard', href: '/organizer' },
@@ -2536,7 +2575,7 @@ function HomeContent() {
       </AnimatePresence>
 
       {/* Hero Section */}
-      <main className="relative w-full max-w-[1400px] mx-auto min-h-[100dvh] flex flex-col justify-center pt-24 sm:pt-32 lg:pt-48 pb-12 sm:pb-20 lg:pb-32 px-4 sm:px-6 lg:px-12 box-border">
+      <main className="relative w-full max-w-[1400px] mx-auto min-h-[100dvh] flex flex-col justify-start pt-24 sm:pt-28 lg:pt-32 pb-12 sm:pb-16 lg:pb-24 px-4 sm:px-6 lg:px-12 box-border">
         <div className="grid w-full min-w-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] gap-8 sm:gap-10 lg:gap-24 items-start">
           {/* Left: Hero */}
           <motion.div
@@ -2554,7 +2593,7 @@ function HomeContent() {
               </span>
             </div>
 
-            <h1 className="w-full max-w-full text-[clamp(2.5rem,12.5vw,10rem)] sm:text-[12vw] lg:text-[10rem] font-medium leading-[0.88] tracking-tighter mb-5 sm:mb-6 lg:mb-16 text-gradient break-words">
+            <h1 className="w-full max-w-full text-[clamp(2.4rem,11vw,8.5rem)] sm:text-[11vw] lg:text-[8.5rem] font-medium leading-[0.88] tracking-tighter mb-5 sm:mb-6 lg:mb-10 text-gradient break-words">
               THE<br />
               PRESENT<br />
               IS PROOF
@@ -2600,7 +2639,7 @@ function HomeContent() {
           >
             {/* Live Events */}
             {/* Session: DB status + wallet + email registration (this event) */}
-            <div className="border border-white/10 bg-white/[0.02] backdrop-blur-3xl p-4 space-y-3 w-full min-w-0 max-w-full box-border">
+            <div className="border border-white/12 bg-white/[0.03] backdrop-blur-3xl p-4 sm:p-5 space-y-3 w-full min-w-0 max-w-full box-border">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[11px] uppercase tracking-[0.22em] font-black text-white">Your session</p>
                 {databaseConfigured ? (
@@ -2763,14 +2802,18 @@ function HomeContent() {
               <div className="flex items-center justify-between">
                 <p className="text-[10px] uppercase tracking-[0.3em] font-black text-white">Live Events</p>
                 <span className="text-[9px] font-mono text-white/70 tracking-widest">
-                  {events.filter(ev => !isPast(ev.date, ev.endDate)).length} Active
+                  {eventsLoading ? '…' : `${events.filter(ev => !isPast(ev.date, ev.endDate)).length} Active`}
                 </span>
               </div>
 
               <div className="border border-white/5 bg-white/[0.01] backdrop-blur-3xl overflow-hidden">
-                {events.filter(ev => !isPast(ev.date, ev.endDate)).length === 0 ? (
-                  <div className="p-8 flex flex-col items-center justify-center text-center gap-4 min-h-[160px]">
-                    <p className="text-[10px] text-center tracking-[0.3em] uppercase opacity-30">No active events</p>
+                {eventsLoading ? (
+                  <GateLoader label="Loading events" />
+                ) : events.filter(ev => !isPast(ev.date, ev.endDate)).length === 0 ? (
+                  <div className="p-8 flex flex-col items-center justify-center text-center gap-3 min-h-[160px]">
+                    <BrandMark size={36} />
+                    <p className="text-[10px] text-center tracking-[0.3em] uppercase text-white/40">No active events</p>
+                    <p className="text-[11px] text-white/30 max-w-[16rem] leading-relaxed">New events appear here as soon as a host publishes them.</p>
                   </div>
                 ) : (
                   <div className="divide-y divide-white/[0.05]">
@@ -2895,7 +2938,7 @@ function HomeContent() {
             <div className="absolute top-4 right-4 z-[310] w-[min(16rem,calc(100vw-2rem))] pointer-events-auto">
               <ConnectStellarButton
                 onConnected={() =>
-                  setScannerStatus('Freighter connected — authenticate to mint on Soroban.')
+                  setScannerStatus('Stellar wallet connected — authenticate to mint on Soroban.')
                 }
               />
             </div>
@@ -3149,7 +3192,7 @@ function HomeContent() {
                             className="mt-0.5 accent-violet-400"
                           />
                           <span className="text-[10px] text-white/70">
-                            Accept <strong className="text-violet-300">Stellar</strong> (USDC / Freighter)
+                            Accept <strong className="text-violet-300">Stellar</strong> (USDC from a Stellar wallet)
                           </span>
                         </label>
                         <label className="flex items-start gap-2 cursor-pointer">
@@ -3347,7 +3390,7 @@ function HomeContent() {
                     <ul className="text-[9px] text-white/65 space-y-1 list-none font-mono leading-snug">
                       {eventAcceptsStellar(selectedEvent) && (
                         <li>
-                          <span className="text-violet-300/90 font-bold">Stellar</span>: USDC via Freighter.
+                          <span className="text-violet-300/90 font-bold">Stellar</span>: USDC from a Stellar wallet.
                         </li>
                       )}
                       {eventAcceptsStepay(selectedEvent) && (
@@ -3562,6 +3605,19 @@ function HomeContent() {
                           {eventRegProfile?.email && (
                             <p className="text-[10px] font-mono text-white/45 break-all">{eventRegProfile.email}</p>
                           )}
+                          {eventRegProfile?.paymentTxHash ? (
+                            <p className="text-[9px] font-mono text-white/45 break-all">Payment tx {eventRegProfile.paymentTxHash}</p>
+                          ) : null}
+                          {eventRegProfile?.paymentExplorerUrl ? (
+                            <a
+                              href={eventRegProfile.paymentExplorerUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-block text-[9px] tracking-[0.2em] uppercase text-accent/80 hover:text-accent"
+                            >
+                              View payment hash
+                            </a>
+                          ) : null}
                           {isConnected && address && (
                             <p className="text-[9px] font-mono text-white/35 pt-1 border-t border-white/[0.06]">
                               Wallet: {address.slice(0, 6)}...{address.slice(-4)}
@@ -3585,10 +3641,16 @@ function HomeContent() {
                             {userMint?.minted ? (
                               <div className="space-y-1.5 pt-1 border-t border-white/[0.06]">
                                 <p className="text-[10px] uppercase tracking-[0.2em] text-cyan-400/90 font-bold">
-                                  Minted on {mintChainLabel(userMint.chain)}
+                                  Minted on-chain
                                 </p>
                                 {userMint.tokenId ? (
                                   <p className="text-[9px] font-mono text-white/40">Token #{userMint.tokenId}</p>
+                                ) : null}
+                                {userMint.txHash ? (
+                                  <p className="text-[9px] font-mono text-white/45 break-all">Check-in tx {userMint.txHash}</p>
+                                ) : null}
+                                {eventRegProfile?.paymentTxHash ? (
+                                  <p className="text-[9px] font-mono text-white/45 break-all">Payment tx {eventRegProfile.paymentTxHash}</p>
                                 ) : null}
                                 {userMint.explorerUrl ? (
                                   <a
@@ -3616,14 +3678,12 @@ function HomeContent() {
                             ) : (
                               <div className="space-y-2 pt-1 border-t border-white/[0.06]">
                                 <p className="text-[9px] text-amber-400/80">
-                                  {userMint?.error
-                                    ? `Checked in — mint pending: ${userMint.error}`
-                                    : 'Checked in — connect Freighter to mint your proof.'}
+                                  {publicMintPendingCopy(userMint?.error)}
                                 </p>
                                 <ConnectStellarButton
                                   onConnected={(addr) => {
                                     setStellarAddress(addr);
-                                    showWalletToast('Freighter connected — tap Mint proof.');
+                                    showWalletToast('Stellar wallet connected — tap Mint proof.');
                                   }}
                                 />
                                 <button
@@ -3652,16 +3712,6 @@ function HomeContent() {
                       </div>
                     ))}
                   </div>
-                ) : !(stellarAddress || isConnected) ? (
-                  <div className="w-full p-4 border border-white/20 bg-white/[0.03] space-y-3">
-                    <p className="text-[10px] uppercase tracking-[0.2em] text-white/70 font-bold text-center">
-                      Connect Freighter to interact
-                    </p>
-                    <ConnectWalletButton
-                      fullWidth
-                      onStellarConnected={(addr) => setStellarAddress(addr)}
-                    />
-                  </div>
                 ) : (
                   <div className="space-y-6">
                     {renderOrganizerEventPanel()}
@@ -3681,10 +3731,10 @@ function HomeContent() {
                         >
                           <div>
                             <p className="text-[11px] tracking-[0.22em] uppercase text-white/70 font-black">
-                              Register with wallet
+                              Sign up with email
                             </p>
                             <p className="mt-1 text-[13px] text-white/45 leading-snug">
-                              Connect Freighter, then add the name and email for your ticket.
+                              Name and email are enough. Connect a wallet if you have one. Mobile money works without a wallet.
                             </p>
                           </div>
                           <div className="space-y-1.5">
@@ -3775,10 +3825,16 @@ function HomeContent() {
                         {userMint?.minted ? (
                           <div className="space-y-1.5 pt-1 border-t border-white/[0.06]">
                             <p className="text-[10px] uppercase tracking-[0.2em] text-cyan-400/90 font-bold">
-                              Minted on {mintChainLabel(userMint.chain)}
+                              Minted on-chain
                             </p>
                             {userMint.tokenId ? (
                               <p className="text-[9px] font-mono text-white/40">Token #{userMint.tokenId}</p>
+                            ) : null}
+                            {userMint.txHash ? (
+                              <p className="text-[9px] font-mono text-white/45 break-all">Check-in tx {userMint.txHash}</p>
+                            ) : null}
+                            {eventRegProfile?.paymentTxHash ? (
+                              <p className="text-[9px] font-mono text-white/45 break-all">Payment tx {eventRegProfile.paymentTxHash}</p>
                             ) : null}
                             {userMint.explorerUrl ? (
                               <a
@@ -3806,14 +3862,12 @@ function HomeContent() {
                         ) : (
                           <div className="space-y-2 pt-1 border-t border-white/[0.06]">
                             <p className="text-[9px] text-amber-400/80">
-                              {userMint?.error
-                                ? `Checked in — mint pending: ${userMint.error}`
-                                : 'Checked in — connect Freighter to mint your proof.'}
+                              {publicMintPendingCopy(userMint?.error)}
                             </p>
                             <ConnectStellarButton
                               onConnected={(addr) => {
                                 setStellarAddress(addr);
-                                showWalletToast('Freighter connected — tap Mint proof.');
+                                showWalletToast('Stellar wallet connected — tap Mint proof.');
                               }}
                             />
                             <button
@@ -3989,16 +4043,14 @@ function HomeContent() {
             >
               <div className="mb-12">
                 <span className="text-[10px] font-bold tracking-[0.5em] uppercase text-accent">
-                  {mintReceipt?.ok ? `Minted on ${mintChainLabel(mintReceipt.chain)}` : 'Attendance verified'}
+                  {mintReceipt?.ok ? 'Minted on-chain' : 'Attendance verified'}
                 </span>
               </div>
               <h2 className="text-5xl md:text-8xl font-medium tracking-tighter mb-8 italic">VERIFIED.</h2>
               <p className="text-lg md:text-xl text-secondary font-light mb-8 max-w-sm mx-auto">
                 {mintReceipt?.ok
-                  ? `Your attendance proof was minted on ${mintChainLabel(mintReceipt.chain)}.`
-                  : mintReceipt?.error
-                    ? `Checked in. Mint: ${mintReceipt.error}`
-                    : 'Your presence is recorded. Connect Freighter to mint on Soroban.'}
+                  ? 'Your attendance proof was minted on-chain.'
+                  : publicMintPendingCopy(mintReceipt?.error)}
               </p>
               {mintReceipt?.ok && mintReceipt.tokenId ? (
                 <p className="text-[10px] font-mono text-white/40 mb-8">
@@ -4011,7 +4063,7 @@ function HomeContent() {
                   <ConnectStellarButton
                     onConnected={(addr) => {
                       setStellarAddress(addr);
-                      showWalletToast('Freighter connected — tap Mint proof.');
+                      showWalletToast('Stellar wallet connected — tap Mint proof.');
                     }}
                   />
                   <button
@@ -4034,6 +4086,12 @@ function HomeContent() {
                 >
                   <span className="tracking-widest uppercase text-xs font-bold">Return</span>
                 </button>
+                {mintReceipt?.ok && mintReceipt.txHash ? (
+                  <p className="text-[10px] font-mono text-white/50 break-all text-center">Check-in tx {mintReceipt.txHash}</p>
+                ) : null}
+                {eventRegProfile?.paymentTxHash ? (
+                  <p className="text-[10px] font-mono text-white/50 break-all text-center">Payment tx {eventRegProfile.paymentTxHash}</p>
+                ) : null}
                 {mintReceipt?.ok && mintReceipt.explorerUrl ? (
                   <a
                     href={mintReceipt.explorerUrl}
@@ -4135,11 +4193,11 @@ function HomeContent() {
                 {/* STEP: Paying (waiting for wallet) */}
                 {(vipStep === 'paying' && !isTxConfirmed) && (
                   <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col items-center gap-6 py-8">
-                    <div className="w-12 h-12 border border-yellow-500/40 border-t-yellow-400 rounded-full animate-spin" />
+                    <GateLoader
+                      label={isTxPending ? 'Waiting for Wallet' : isTxConfirming ? 'Confirming on Base' : 'Processing'}
+                      className="py-0"
+                    />
                     <div className="text-center space-y-2">
-                      <p className="text-[10px] uppercase tracking-[0.3em] text-yellow-400/80 font-black">
-                        {isTxPending ? 'Waiting for Wallet' : isTxConfirming ? 'Confirming on Base' : 'Processing'}
-                      </p>
                       <p className="text-[9px] font-mono text-white/20">
                         {isTxPending ? 'Approve the transaction in your wallet' : 'Transaction broadcast — awaiting block confirmation'}
                       </p>
@@ -4160,8 +4218,7 @@ function HomeContent() {
                 {/* STEP: Minting (API generating code) */}
                 {vipStep === 'minting' && (
                   <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col items-center gap-6 py-8">
-                    <div className="w-12 h-12 border border-yellow-500/40 border-t-yellow-400 rounded-full animate-spin" />
-                    <p className="text-[10px] uppercase tracking-[0.3em] text-yellow-400/80 font-black">Minting Imprint</p>
+                    <GateLoader label="Minting Imprint" className="py-0" />
                     <p className="text-[9px] font-mono text-white/20">Payment confirmed — generating your exclusive QR</p>
                   </motion.div>
                 )}
@@ -4268,7 +4325,7 @@ function HomeContent() {
 
 export default function Home() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-background" />}>
+    <Suspense fallback={<GateLoader fullScreen label="Loading" />}>
       <HomeContent />
     </Suspense>
   );

@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
-import { explorerUrlForMint } from '@/lib/attendance-mint';
+import { explorerUrlForMint } from '@/lib/explorer-urls';
+import { canReadAttendeeEmail } from '@/lib/attendee-session';
 import { getAttendance } from '@/lib/codes';
+import { publicMintError } from '@/lib/mint-copy';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,6 +28,13 @@ export async function GET(request: Request) {
             return r.wallet != null && r.wallet.toLowerCase() === wallet!.trim().toLowerCase();
         });
 
+        if (email && !(await canReadAttendeeEmail(email, eventId))) {
+            return NextResponse.json(
+                { verified: false, minted: false, mint: null },
+                { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } }
+            );
+        }
+
         const verified = !!row;
         const minted =
             verified &&
@@ -39,7 +48,7 @@ export async function GET(request: Request) {
                       chain: row.mintChain ?? null,
                       txHash: primaryHash,
                       tokenId: row.mintTokenId ?? row.mintBaseTokenId ?? null,
-                      error: row.mintError ?? null,
+                      error: minted ? null : publicMintError(row.mintError),
                       mintedAt: row.mintedAt ?? null,
                       explorerUrl: explorerUrlForMint(row.mintChain, primaryHash),
                       baseTxHash: row.mintBaseTxHash ?? null,

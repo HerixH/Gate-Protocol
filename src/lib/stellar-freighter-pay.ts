@@ -1,16 +1,11 @@
 'use client';
 
 /**
- * Freighter Connect — sign & submit USDC ticket payments on Stellar.
- * Desktop: browser extension API. Mobile: WalletConnect → Freighter Mobile.
+ * Stellar wallet connect — sign and submit USDC ticket payments.
+ * The wallet picker supports Varial/Freighter and other Stellar wallets.
  */
 
-import {
-    isConnected as freighterIsConnected,
-    requestAccess,
-    getAddress,
-    signTransaction,
-} from '@stellar/freighter-api';
+import { isConnected as freighterIsConnected } from '@stellar/varial-sdk';
 import {
     Asset,
     Horizon,
@@ -33,11 +28,11 @@ import {
     type StellarConnectMode,
 } from '@/lib/stellar-session';
 import {
-    connectWalletConnect,
-    disconnectWalletConnect,
-    isLikelyMobileDevice,
-    signXdrWithWalletConnect,
-} from '@/lib/stellar-walletconnect';
+    connectStellarWallet,
+    disconnectStellarWallet,
+    signStellarTransaction,
+} from '@/lib/stellar-wallets-kit';
+import { disconnectWalletConnect } from '@/lib/stellar-walletconnect';
 
 export type FreighterPayResult =
     | { ok: true; hash: string; address: string }
@@ -57,67 +52,31 @@ export async function freighterAvailable(): Promise<boolean> {
     }
 }
 
-async function connectExtension(): Promise<
-    { ok: true; address: string } | { ok: false; error: string }
-> {
-    try {
-        const access = await requestAccess();
-        if (access.error) {
-            return { ok: false, error: access.error.message || 'Wallet access denied' };
-        }
-        const addr = (access as { address?: string }).address;
-        if (addr && /^G[A-Z0-9]{55}$/.test(addr)) {
-            return { ok: true, address: addr };
-        }
-        const ga = await getAddress();
-        if (ga.error || !ga.address) {
-            return { ok: false, error: ga.error?.message || 'Could not read wallet address' };
-        }
-        return { ok: true, address: ga.address };
-    } catch (e) {
-        const msg = e instanceof Error ? e.message : 'Wallet connection failed';
-        return { ok: false, error: msg };
-    }
-}
-
 /**
- * Request Freighter access; returns public key (G…).
- * Tries the browser extension first; falls back to WalletConnect (Freighter Mobile).
+ * Open the Stellar wallet picker and return the public key (G…).
+ * Supports Varial/Freighter, LOBSTR, xBull, Albedo, and other Stellar wallets.
  */
 export async function connectFreighter(): Promise<
     { ok: true; address: string; mode: StellarConnectMode } | { ok: false; error: string }
 > {
-    const available = await freighterAvailable();
-    if (available) {
-        const r = await connectExtension();
-        if (!r.ok) return r;
-        writeStellarAddress(r.address, 'extension');
-        return { ok: true, address: r.address, mode: 'extension' };
-    }
-
-    // Mobile / no extension → WalletConnect deep-link into Freighter Mobile
-    const wc = await connectWalletConnect();
-    if (!wc.ok) {
-        const hint = isLikelyMobileDevice()
-            ? ' Install Freighter Mobile, then approve the WalletConnect prompt.'
-            : ' Install the Freighter browser extension, unlock it, and refresh — or use Freighter Mobile via WalletConnect.';
-        return { ok: false, error: `${wc.error}${hint}` };
-    }
-    writeStellarAddress(wc.address, 'walletconnect');
-    return { ok: true, address: wc.address, mode: 'walletconnect' };
+    const connected = await connectStellarWallet();
+    if (!connected.ok) return connected;
+    writeStellarAddress(connected.address, 'kit');
+    return { ok: true, address: connected.address, mode: 'kit' };
 }
 
-/** Disconnect extension session cache and WalletConnect (if used). */
+/** Disconnect the selected Stellar wallet and clear the local session. */
 export async function disconnectFreighter(): Promise<void> {
     const mode = readStellarConnectMode();
     clearStellarAddress();
+    await disconnectStellarWallet();
     if (mode === 'walletconnect') {
         await disconnectWalletConnect();
     }
 }
 
 /**
- * Build a classic USDC payment, sign with Freighter (extension or WC), submit to Horizon.
+ * Build a classic USDC payment, sign with the selected Stellar wallet, submit to Horizon.
  */
 export async function payTicketUsdcWithFreighter(
     amountUsdc: number,
@@ -137,7 +96,6 @@ export async function payTicketUsdcWithFreighter(
     const connected = await connectFreighter();
     if (!connected.ok) return connected;
     const address = connected.address;
-    const mode = connected.mode;
 
     const server = new Horizon.Server(clientStellarHorizonUrl());
     let account;
@@ -173,21 +131,12 @@ export async function payTicketUsdcWithFreighter(
     const unsignedXdr = tx.toXDR();
 
     try {
-        let signedXdr: string;
-        if (mode === 'walletconnect') {
-            const signed = await signXdrWithWalletConnect(unsignedXdr);
-            if (!signed.ok) return signed;
-            signedXdr = signed.signedXdr;
-        } else {
-            const signed = await signTransaction(unsignedXdr, {
-                networkPassphrase: networkPassphrase(),
-                address,
-            });
-            if (signed.error) {
-                return { ok: false, error: signed.error.message || 'Wallet declined to sign' };
-            }
-            signedXdr = signed.signedTxXdr;
-        }
+        const signed = await signStellarTransaction(unsignedXdr, {
+            networkPassphrase: networkPassphrase(),
+            address,
+        });
+        if (!signed.ok) return signed;
+        const signedXdr = signed.signedXdr;
 
         const signedTx = TransactionBuilder.fromXDR(signedXdr, networkPassphrase());
         const result = await server.submitTransaction(signedTx);

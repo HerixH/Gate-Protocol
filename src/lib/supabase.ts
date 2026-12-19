@@ -26,7 +26,7 @@ function isElevatedKey(key: string): boolean {
   if (k.startsWith('eyJ')) {
     try {
       const b64 = k.split('.')[1];
-      const payload = JSON.parse(Buffer.from(b64, 'base64').toString('utf8'));
+      const payload = JSON.parse(Buffer.from(b64, 'base64url').toString('utf8'));
       return payload?.role === 'service_role';
     } catch {
       return false;

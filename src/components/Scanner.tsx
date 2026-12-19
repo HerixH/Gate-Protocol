@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { BrowserMultiFormatReader } from '@zxing/library';
+import { GateLoader } from '@/components/GateLoader';
 
 interface ScannerProps {
     onScan: (data: string, email?: string) => void | Promise<void>;
@@ -156,6 +157,7 @@ export const Scanner: React.FC<ScannerProps> = ({
                 </div>
 
                 <div className="p-6 md:p-10 flex flex-col items-center gap-6">
+                    {busy ? <GateLoader label="Verifying attendance" className="py-2" /> : null}
                     {status ? (
                         <p
                             className={`text-[10px] uppercase tracking-[0.14em] font-semibold text-center leading-relaxed px-2 ${

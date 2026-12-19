@@ -35,8 +35,8 @@ export const metadata: Metadata = {
   description:
     "Decentralized attendance verification, ticketing, and event management on Stellar. Cryptographic QR check-in and POAP-style proof in the attendee wallet.",
   icons: {
-    icon: "/favicon.svg",
-    apple: "/favicon.svg",
+    icon: "/logo.jpg",
+    apple: "/logo.jpg",
   },
   openGraph: {
     title: "GATE PROTOCOL | NFT Attendance",

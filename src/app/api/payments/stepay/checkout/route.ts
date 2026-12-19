@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getEventById } from '@/lib/events';
 import { eventAcceptsStepay } from '@/lib/event-payment';
-import { getRegistrationForEvent, isRegistered, isRegisteredByEmail } from '@/lib/registrations';
+import { isRegistered, isRegisteredByEmail } from '@/lib/registrations';
 import { appPublicUrl, createStepayCheckout, stepayConfigured } from '@/lib/stepay';
 
 export const dynamic = 'force-dynamic';
@@ -64,29 +64,27 @@ export async function POST(request: Request) {
     }
 
     if (wallet && (await isRegistered(ev.id, wallet))) {
-        const row = await getRegistrationForEvent(ev.id, { wallet });
         return NextResponse.json(
             {
                 error: 'Already registered',
                 alreadyRegistered: true,
                 registered: true,
-                email: row?.email ?? email,
-                name: row?.name ?? name,
-                wallet: row?.wallet ?? wallet,
+                email,
+                name: null,
+                wallet: null,
             },
             { status: 409 }
         );
     }
     if (await isRegisteredByEmail(ev.id, email)) {
-        const row = await getRegistrationForEvent(ev.id, { email });
         return NextResponse.json(
             {
                 error: 'Already registered',
                 alreadyRegistered: true,
                 registered: true,
-                email: row?.email ?? email,
-                name: row?.name ?? name,
-                wallet: row?.wallet ?? wallet ?? null,
+                email,
+                name: null,
+                wallet: null,
             },
             { status: 409 }
         );

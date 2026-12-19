@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getRegistrationForEvent } from '@/lib/registrations';
+import { applyAttendeeSessionCookie } from '@/lib/attendee-session';
 import {
     attendeeTicketAuthConfigured,
     normalizeAttendeeEmail,
@@ -62,5 +63,6 @@ export async function POST(request: Request) {
         paymentReference: row.paymentReference ?? null,
     });
     res.cookies.set(TICKET_COOKIE, token, ticketCookieOptions());
+    applyAttendeeSessionCookie(res, email);
     return res;
 }

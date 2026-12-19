@@ -4,7 +4,7 @@ export const STELLAR_SESSION_KEY = 'gatefy-stellar-address';
 export const STELLAR_SESSION_MODE_KEY = 'gatefy-stellar-mode';
 export const STELLAR_SESSION_EVENT = 'gatefy-stellar-session';
 
-export type StellarConnectMode = 'extension' | 'walletconnect';
+export type StellarConnectMode = 'extension' | 'walletconnect' | 'kit';
 
 export function readStellarAddress(): string | null {
     if (typeof window === 'undefined') return null;
@@ -22,7 +22,7 @@ export function readStellarConnectMode(): StellarConnectMode | null {
     if (typeof window === 'undefined') return null;
     try {
         const m = (localStorage.getItem(STELLAR_SESSION_MODE_KEY) || '').trim();
-        if (m === 'extension' || m === 'walletconnect') return m;
+        if (m === 'extension' || m === 'walletconnect' || m === 'kit') return m;
         return readStellarAddress() ? 'extension' : null;
     } catch {
         return null;

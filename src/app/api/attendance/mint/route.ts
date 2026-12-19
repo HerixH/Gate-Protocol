@@ -7,9 +7,11 @@ import {
     mintWantsSoroban,
 } from '@/lib/attendance-mint';
 import { mintResultToDbFields, updateAttendanceMint } from '@/lib/codes';
+import { publicMintError } from '@/lib/mint-copy';
 import { sendAttendanceMintedEmail } from '@/lib/email';
 import { findEventByIdCaseInsensitive } from '@/lib/organizer-access';
 import { getRegistrationForEvent } from '@/lib/registrations';
+import { getAttendeeProfile } from '@/lib/attendee-profile';
 import { getSupabase, isSupabaseConfigured } from '@/lib/supabase';
 
 export const dynamic = 'force-dynamic';
@@ -29,8 +31,8 @@ export async function POST(request: Request) {
         const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
         const wallet = typeof body.wallet === 'string' ? body.wallet.trim().toLowerCase() : '';
         const stellarAddress =
-            typeof body.stellarAddress === 'string' && /^G[A-Z0-9]{55}$/.test(body.stellarAddress.trim())
-                ? body.stellarAddress.trim()
+            typeof body.stellarAddress === 'string' && /^G[A-Z0-9]{55}$/i.test(body.stellarAddress.trim())
+                ? body.stellarAddress.trim().toUpperCase()
                 : '';
 
         if (!eventId) {
@@ -40,27 +42,23 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: 'email or wallet is required' }, { status: 400 });
         }
 
+        let resolvedStellar = stellarAddress;
+        if (!resolvedStellar && email) {
+            const reg = await getRegistrationForEvent(eventId, { email });
+            if (reg?.wallet && /^G[A-Z0-9]{55}$/i.test(reg.wallet.trim())) {
+                resolvedStellar = reg.wallet.trim().toUpperCase();
+            }
+        }
+        if (!resolvedStellar && email) {
+            const profile = await getAttendeeProfile({ email }).catch(() => null);
+            if (profile?.wallet && /^G[A-Z0-9]{55}$/i.test(profile.wallet.trim())) {
+                resolvedStellar = profile.wallet.trim().toUpperCase();
+            }
+        }
+
         const chain = attendanceMintChain();
         const needsStellar = mintWantsSoroban(chain);
         const needsBase = mintWantsBase(chain);
-        if (needsStellar && !needsBase && !stellarAddress) {
-            return NextResponse.json(
-                { error: 'Connect Freighter and pass stellarAddress (G…)' },
-                { status: 400 }
-            );
-        }
-        if (needsBase && !needsStellar && !wallet) {
-            return NextResponse.json(
-                { error: 'Connect a Base wallet and pass wallet (0x…)' },
-                { status: 400 }
-            );
-        }
-        if (needsStellar && needsBase && !stellarAddress && !wallet) {
-            return NextResponse.json(
-                { error: 'Connect Freighter and/or a Base wallet to mint.' },
-                { status: 400 }
-            );
-        }
 
         const supabase = getSupabase();
         let q = supabase
@@ -80,6 +78,28 @@ export async function POST(request: Request) {
                 { error: 'No check-in found for this event. Verify attendance first.' },
                 { status: 404 }
             );
+        }
+
+        if (needsStellar && !needsBase && !resolvedStellar) {
+            return NextResponse.json({
+                ok: false,
+                status: 'needs_wallet',
+                error: publicMintError('Connect a Stellar wallet to mint the on-chain proof.'),
+            });
+        }
+        if (needsBase && !needsStellar && !wallet) {
+            return NextResponse.json({
+                ok: false,
+                status: 'needs_wallet',
+                error: publicMintError('Connect a Base wallet to mint.'),
+            });
+        }
+        if (needsStellar && needsBase && !resolvedStellar && !wallet) {
+            return NextResponse.json({
+                ok: false,
+                status: 'needs_wallet',
+                error: publicMintError('Connect a Stellar wallet to mint the on-chain proof.'),
+            });
         }
 
         if (row.mint_status === 'minted' && (row.mint_tx_hash || row.mint_base_tx_hash)) {
@@ -102,7 +122,7 @@ export async function POST(request: Request) {
 
         const mintResult = await mintAttendanceProof({
             eventId,
-            stellarAddress: stellarAddress || null,
+            stellarAddress: resolvedStellar || null,
             evmWallet: wallet || null,
         });
 
@@ -115,15 +135,12 @@ export async function POST(request: Request) {
         });
 
         if (!mintResult.ok) {
-            return NextResponse.json(
-                {
-                    ok: false,
-                    status: mintResult.status,
-                    error: mintResult.error,
-                    chain: mintResult.chain,
-                },
-                { status: 400 }
-            );
+            return NextResponse.json({
+                ok: false,
+                status: mintResult.status,
+                error: publicMintError(mintResult.error),
+                chain: mintResult.chain,
+            });
         }
 
         try {

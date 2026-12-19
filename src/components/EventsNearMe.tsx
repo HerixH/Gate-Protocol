@@ -9,6 +9,7 @@ import {
 } from '@/lib/osm-location';
 import { COUNTRIES, findCountry, guessCountryFromLocation } from '@/lib/countries';
 import { EventsNearMeMapLazy } from '@/components/EventsNearMeMapLazy';
+import { GateLoader } from '@/components/GateLoader';
 
 export type NearMeEvent = {
     id: string;
@@ -232,7 +233,7 @@ export function EventsNearMe({ events, onSelectEvent, formatDate = defaultFormat
                             : user
                               ? `${nearby.length} closest with a mapped location`
                               : geocoding
-                                ? 'Mapping venues…'
+                                ? 'Finding venues'
                                 : 'Filter by country or share location'}
                     </p>
                 </div>
@@ -313,13 +314,13 @@ export function EventsNearMe({ events, onSelectEvent, formatDate = defaultFormat
                     </div>
                 ) : nearby.length === 0 ? (
                     <div className="p-6 text-center space-y-2">
-                        <p className="text-[10px] tracking-[0.25em] uppercase text-white/30">
-                            {geocoding
-                                ? 'Finding venues on the map…'
-                                : country
-                                  ? `No mapped events in ${country.name}`
-                                  : 'Could not map event locations'}
-                        </p>
+                        {geocoding ? (
+                            <GateLoader label="Finding venues" className="py-2" />
+                        ) : (
+                            <p className="text-[10px] tracking-[0.25em] uppercase text-white/30">
+                                {country ? `No mapped events in ${country.name}` : 'Could not map event locations'}
+                            </p>
+                        )}
                         {!user ? (
                             <button
                                 type="button"

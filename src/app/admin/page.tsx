@@ -16,6 +16,8 @@ import {
 } from '@/lib/event-payment';
 import { isPast } from '@/lib/event-status';
 import { explorerUrlForMint } from '@/lib/attendance-mint';
+import { GateLoader } from '@/components/GateLoader';
+import { AdminChatsPanel } from '@/components/AdminChatsPanel';
 
 interface AttendanceRecord {
     wallet?: string | null;
@@ -68,7 +70,7 @@ interface Registration {
     paidAt?: string | null;
 }
 
-type Tab = 'overview' | 'managers' | 'attendance' | 'events';
+type Tab = 'overview' | 'managers' | 'attendance' | 'events' | 'chats';
 
 type OrganizerHostType = 'wallet' | 'email';
 
@@ -94,6 +96,7 @@ export default function AdminDashboard() {
     >(null);
     const [cancelBusyId, setCancelBusyId] = useState<string | null>(null);
     const [refreshing, setRefreshing] = useState(false);
+    const [dataReady, setDataReady] = useState(false);
     const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
     const [contactEvent, setContactEvent] = useState<DashboardEvent | null>(null);
     const [contactSubject, setContactSubject] = useState('');
@@ -218,6 +221,7 @@ export default function AdminDashboard() {
             setLastRefreshed(new Date());
         } finally {
             setRefreshing(false);
+            setDataReady(true);
         }
     }, [fetchAttendance, fetchRegistrations, fetchEvents]);
 
@@ -857,9 +861,7 @@ export default function AdminDashboard() {
     // ── LOGIN SCREEN ────────────────────────────────────────────────────────
     if (!sessionChecked) {
         return (
-            <div className="min-h-screen flex items-center justify-center bg-[#0a0a0a] text-white/40 text-[10px] uppercase tracking-widest">
-                Loading…
-            </div>
+            <GateLoader fullScreen label="Loading admin" />
         );
     }
 
@@ -945,6 +947,10 @@ export default function AdminDashboard() {
         );
     }
 
+    if (!dataReady) {
+        return <GateLoader fullScreen label="Loading admin" />;
+    }
+
     return (
         <div className="min-h-screen bg-[#070707] text-white selection:bg-white selection:text-black">
             {/* Header / Nav */}
@@ -972,7 +978,7 @@ export default function AdminDashboard() {
                 </div>
 
                 <nav className="hidden md:flex items-center gap-2 min-w-0">
-                    {(['overview', 'managers', 'attendance', 'events'] as Tab[]).map(t => (
+                    {(['overview', 'managers', 'attendance', 'events', 'chats'] as Tab[]).map(t => (
                         <button
                             key={t}
                             onClick={() => {
@@ -994,7 +1000,7 @@ export default function AdminDashboard() {
                 </nav>
 
                 <div className="order-3 md:order-none w-full md:w-auto md:hidden flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
-                    {(['overview', 'managers', 'attendance', 'events'] as Tab[]).map(t => (
+                    {(['overview', 'managers', 'attendance', 'events', 'chats'] as Tab[]).map(t => (
                         <button
                             key={t}
                             onClick={() => {
@@ -1135,7 +1141,7 @@ export default function AdminDashboard() {
                 {/* Main Dynamic Panel */}
                 <main>
                     {/* Search Bar */}
-                    {tab !== 'overview' && (
+                    {tab !== 'overview' && tab !== 'chats' && (
                         <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="mb-8 sm:mb-12 space-y-4">
                             <div className="space-y-3">
                                 <input
@@ -1247,6 +1253,11 @@ export default function AdminDashboard() {
                     )}
 
                     <AnimatePresence mode="wait">
+                        {tab === 'chats' && (
+                            <motion.div key="chats" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                                <AdminChatsPanel />
+                            </motion.div>
+                        )}
                         {/* OVERVIEW TAB */}
                         {tab === 'overview' && (
                             <motion.div key="overview" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-10 sm:space-y-14">

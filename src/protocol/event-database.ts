@@ -21,6 +21,9 @@ function toPublic(event: Event, registrationCount: number): PublicEvent {
         ticketAcceptStepay: event.ticketAcceptStepay,
         ticketAcceptUsdc: event.ticketAcceptUsdc,
         isBlockchain: event.isBlockchain !== false,
+        bannerUrl: event.bannerUrl,
+        isVip: event.isVip,
+        vipTokenAddress: event.vipTokenAddress,
         cancelledAt: event.cancelledAt,
     };
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getAttendeeProfile } from '@/lib/attendee-profile';
 import { getSupabase, isSupabaseConfigured } from '@/lib/supabase';
 
 export const dynamic = 'force-dynamic';
@@ -14,6 +15,16 @@ export async function GET(request: Request) {
     if (!STELLAR.test(address)) {
         return NextResponse.json({ error: 'A Stellar address (G…) is required.' }, { status: 400 });
     }
+    const saved = await getAttendeeProfile({ wallet: address });
+    if (saved?.email) {
+        return NextResponse.json({
+            address,
+            name: saved.name || null,
+            email: saved.email,
+            role: 'attendee',
+        });
+    }
+
     if (!isSupabaseConfigured) {
         return NextResponse.json({ address, name: null, email: null, role: null });
     }

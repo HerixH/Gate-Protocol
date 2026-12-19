@@ -331,7 +331,7 @@ export function OrganizerManageModal({
                                                     }
                                                     className="accent-violet-400"
                                                 />
-                                                Stellar — USDC on Stellar (Freighter)
+                                                Stellar — USDC from a Stellar wallet
                                             </label>
                                             <label className="flex gap-2 cursor-pointer text-[10px] text-white/70">
                                                 <input

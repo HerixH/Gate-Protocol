@@ -28,8 +28,7 @@ let modal: AppKitModal | null = null;
 
 function walletConnectProjectId(): string {
     return (
-        process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID?.trim() ||
-        'da9e31959714af0c9fac3f6c827a5d3e'
+        process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID?.trim() || ''
     );
 }
 

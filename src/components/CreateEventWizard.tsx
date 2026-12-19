@@ -541,7 +541,7 @@ export function CreateEventWizard({
                                                 onClick={() => hostAuth.onConnectWallet?.()}
                                                 className="w-full py-2.5 border border-white/15 text-[8px] font-bold uppercase tracking-widest text-white/60 hover:text-white hover:border-white/30"
                                             >
-                                                Or connect Freighter (Stellar)
+                                                Or connect a Stellar wallet
                                             </button>
                                         ) : null}
                                     </div>
@@ -659,7 +659,7 @@ export function CreateEventWizard({
                                             />
                                             <span className="text-[10px] text-white/70">
                                                 <span className="text-violet-300 font-bold">Stellar</span> — USDC on
-                                                Stellar (Freighter)
+                                                Stellar wallet
                                             </span>
                                         </label>
                                         <label className="flex items-start gap-3 cursor-pointer">

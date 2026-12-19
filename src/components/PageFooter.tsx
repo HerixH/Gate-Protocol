@@ -3,6 +3,7 @@ import Link from 'next/link';
 
 const LINKS = [
     { label: 'About', href: '/about' },
+    { label: 'Mine', href: '/mine' },
     { label: 'Host', href: '/organizer' },
     { label: 'Leaderboard', href: '/leaderboard' },
     { label: 'Developer', href: '/developer' },

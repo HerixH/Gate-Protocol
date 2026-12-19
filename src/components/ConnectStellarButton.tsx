@@ -53,7 +53,7 @@ export function ConnectStellarButton({ className = '', compact = false, onConnec
                     type="button"
                     disabled={busy}
                     onClick={() => void disconnect()}
-                    title="Disconnect Freighter"
+                    title="Disconnect wallet"
                     className={
                         compact
                             ? 'px-3 py-2 border border-white/20 text-[9px] font-mono uppercase tracking-wider text-white/80 hover:bg-white/5 disabled:opacity-50'
@@ -78,7 +78,7 @@ export function ConnectStellarButton({ className = '', compact = false, onConnec
                         : 'w-full py-3 border border-white/25 bg-white text-black text-[10px] font-bold uppercase tracking-[0.2em] hover:bg-neutral-200 disabled:opacity-50'
                 }
             >
-                {busy ? 'Connecting…' : 'Connect Freighter'}
+                {busy ? 'Connecting…' : 'Connect wallet'}
             </button>
             {error ? (
                 <p className="text-[9px] text-amber-300/90 text-center leading-snug">{error}</p>

@@ -18,6 +18,7 @@ export async function GET() {
             stepayEnabled: stepayConfigured(),
             stellarNetwork: stellarNetwork(),
             stellarTreasury: stellarTreasury(),
+            walletConnectProjectId: (process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID || '').trim(),
         },
         { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } }
     );

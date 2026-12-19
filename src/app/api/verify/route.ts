@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server';
-import { mintResultToDbFields, peekCode, updateAttendanceMint, verifyCode } from '@/lib/codes';
+import { getAttendance, mintResultToDbFields, peekCode, updateAttendanceMint, verifyCode } from '@/lib/codes';
 import { getEventByCode, incrementAttendee } from '@/lib/events';
 import { getRegistrationForEvent } from '@/lib/registrations';
+import { getAttendeeProfile } from '@/lib/attendee-profile';
 import { sendAttendanceVerifiedEmail } from '@/lib/email';
-import { mintAttendanceProof } from '@/lib/attendance-mint';
+import { explorerUrlForMint, mintAttendanceProof } from '@/lib/attendance-mint';
+import { publicMintError } from '@/lib/mint-copy';
 import { gate } from '@/protocol';
 import { createPublicClient, http, parseAbi } from 'viem';
 import { base } from 'viem/chains';
@@ -22,9 +24,9 @@ export async function POST(request: Request) {
         const { code: codeRaw, wallet, email: emailRaw, stellarAddress: stellarRaw } = await request.json();
         const code = typeof codeRaw === 'string' ? codeRaw.trim().toUpperCase() : '';
         const email = typeof emailRaw === 'string' ? emailRaw.trim().toLowerCase() : '';
-        const stellarAddress =
-            typeof stellarRaw === 'string' && /^G[A-Z0-9]{55}$/.test(stellarRaw.trim())
-                ? stellarRaw.trim()
+        let stellarAddress =
+            typeof stellarRaw === 'string' && /^G[A-Z0-9]{55}$/i.test(stellarRaw.trim())
+                ? stellarRaw.trim().toUpperCase()
                 : '';
 
         if (!code) {
@@ -73,11 +75,66 @@ export async function POST(request: Request) {
             }
         }
 
-        // 5. Mark code used / record attendance — email-only events store email, not wallet
-        const emailMode = event?.isBlockchain === false;
+        // Resolve the registration wallet before writing attendance so mint can use it.
+        let paymentTxHash: string | null = null;
+        let toEmail = email;
+        let attendeeName: string | null = null;
+        if (event) {
+            try {
+                let reg = null as Awaited<ReturnType<typeof getRegistrationForEvent>>;
+                if (email) {
+                    reg = await getRegistrationForEvent(event.id, { email });
+                }
+                if (!reg && wallet && wallet !== '0xDEV') {
+                    reg = await getRegistrationForEvent(event.id, { wallet });
+                }
+                toEmail = reg?.email?.trim() || email || '';
+                attendeeName = reg?.name ?? null;
+                paymentTxHash = reg?.paymentTxHash?.trim() || null;
+                const registeredWallet =
+                    reg?.wallet && /^G[A-Z0-9]{55}$/i.test(reg.wallet.trim())
+                        ? reg.wallet.trim().toUpperCase()
+                        : '';
+                const profile = toEmail ? await getAttendeeProfile({ email: toEmail }) : null;
+                const lockedWallet =
+                    profile?.wallet && /^G[A-Z0-9]{55}$/i.test(profile.wallet.trim())
+                        ? profile.wallet.trim().toUpperCase()
+                        : '';
+                if (registeredWallet) {
+                    if (!stellarAddress) {
+                        return NextResponse.json(
+                            { success: false, message: 'Connect the Stellar wallet on this ticket to check in.' },
+                            { status: 400 }
+                        );
+                    }
+                    if (stellarAddress !== registeredWallet) {
+                        return NextResponse.json(
+                            { success: false, message: 'This ticket is locked to a different wallet.' },
+                            { status: 409 }
+                        );
+                    }
+                } else if (event.isBlockchain !== false && !stellarAddress) {
+                    return NextResponse.json(
+                        { success: false, message: 'Connect the Stellar wallet you used to register.' },
+                        { status: 400 }
+                    );
+                } else if (stellarAddress && lockedWallet && stellarAddress !== lockedWallet) {
+                    return NextResponse.json(
+                        { success: false, message: 'This email is locked to a different wallet.' },
+                        { status: 409 }
+                    );
+                }
+                if (!stellarAddress && registeredWallet) stellarAddress = registeredWallet;
+            } catch (e) {
+                console.error('[verify] check-in email lookup error:', e);
+            }
+        }
+
+        const attendanceWallet =
+            (wallet && wallet !== '0xDEV' ? wallet : '') || stellarAddress || undefined;
         const { success, newCheckin, error: verifyError } = await verifyCode(
             code,
-            emailMode ? undefined : wallet && wallet !== '0xDEV' ? wallet : undefined,
+            attendanceWallet,
             event?.id,
             email || undefined
         );
@@ -97,58 +154,69 @@ export async function POST(request: Request) {
                   }
                 | undefined;
 
-            if (event && newCheckin) {
-                await incrementAttendee(event.id);
-
-                let toEmail = '';
-                let attendeeName: string | null = null;
-                try {
-                    let reg = null as Awaited<ReturnType<typeof getRegistrationForEvent>>;
-                    if (emailMode && email) {
-                        reg = await getRegistrationForEvent(event.id, { email });
-                    } else if (wallet && wallet !== '0xDEV') {
-                        reg = await getRegistrationForEvent(event.id, { wallet });
-                        if (!reg && email) {
-                            reg = await getRegistrationForEvent(event.id, { email });
-                        }
-                    }
-                    toEmail = reg?.email?.trim() || (emailMode && email ? email : '') || '';
-                    attendeeName = reg?.name ?? null;
-                } catch (e) {
-                    console.error('[verify] check-in email lookup error:', e);
+            if (event) {
+                if (newCheckin) {
+                    await incrementAttendee(event.id);
                 }
 
-                // Mint first so the check-in email can include Stellar Expert / Basescan links.
+                // Mint on first check-in, and retry if a previous check-in recorded without a hash.
                 try {
-                    const mintResult = await mintAttendanceProof({
-                        eventId: event.id,
-                        stellarAddress: stellarAddress || null,
-                        evmWallet: wallet && wallet !== '0xDEV' ? wallet : null,
+                    const existingMint = (await getAttendance()).find((row) => {
+                        if (String(row.eventId || '').toLowerCase() !== event.id.toLowerCase()) return false;
+                        if (email && (row.email || '').toLowerCase() === email) return true;
+                        if (attendanceWallet && (row.wallet || '').toLowerCase() === attendanceWallet.toLowerCase()) {
+                            return true;
+                        }
+                        return false;
                     });
-                    mint = mintResult.ok
-                        ? {
-                              ok: true,
-                              chain: mintResult.chain,
-                              txHash: mintResult.txHash,
-                              tokenId: mintResult.tokenId,
-                              explorerUrl: mintResult.explorerUrl,
-                              baseTxHash: mintResult.also?.txHash,
-                              baseExplorerUrl: mintResult.also?.explorerUrl,
-                          }
-                        : {
-                              ok: false,
-                              chain: mintResult.chain,
-                              status: mintResult.status,
-                              error: mintResult.error,
-                          };
+                    if (
+                        existingMint &&
+                        (existingMint.mintStatus || '').toLowerCase() === 'minted' &&
+                        (existingMint.mintTxHash || existingMint.mintBaseTxHash)
+                    ) {
+                        const txHash = existingMint.mintTxHash || existingMint.mintBaseTxHash || undefined;
+                        mint = {
+                            ok: true,
+                            chain: existingMint.mintChain || 'soroban',
+                            txHash,
+                            tokenId: existingMint.mintTokenId || existingMint.mintBaseTokenId || undefined,
+                            explorerUrl: explorerUrlForMint(existingMint.mintChain, txHash) || undefined,
+                            baseTxHash: existingMint.mintBaseTxHash || undefined,
+                            baseExplorerUrl: existingMint.mintBaseTxHash
+                                ? explorerUrlForMint('base', existingMint.mintBaseTxHash) || undefined
+                                : undefined,
+                        };
+                    } else {
+                        const mintResult = await mintAttendanceProof({
+                            eventId: event.id,
+                            stellarAddress: stellarAddress || null,
+                            evmWallet: wallet && wallet !== '0xDEV' && wallet.startsWith('0x') ? wallet : null,
+                        });
+                        mint = mintResult.ok
+                            ? {
+                                  ok: true,
+                                  chain: mintResult.chain,
+                                  txHash: mintResult.txHash,
+                                  tokenId: mintResult.tokenId,
+                                  explorerUrl: mintResult.explorerUrl,
+                                  baseTxHash: mintResult.also?.txHash,
+                                  baseExplorerUrl: mintResult.also?.explorerUrl,
+                              }
+                            : {
+                                  ok: false,
+                                  chain: mintResult.chain,
+                                  status: mintResult.status,
+                                  error: mintResult.error,
+                              };
 
-                    const fields = mintResultToDbFields(mintResult);
-                    await updateAttendanceMint({
-                        eventId: event.id,
-                        wallet: emailMode ? null : wallet && wallet !== '0xDEV' ? wallet : null,
-                        email: emailMode ? email : null,
-                        ...fields,
-                    });
+                        const fields = mintResultToDbFields(mintResult);
+                        await updateAttendanceMint({
+                            eventId: event.id,
+                            wallet: attendanceWallet || null,
+                            email: email || toEmail || null,
+                            ...fields,
+                        });
+                    }
                 } catch (e) {
                     console.error('[verify] attendance mint error:', e);
                     mint = {
@@ -159,11 +227,12 @@ export async function POST(request: Request) {
                     };
                 }
 
-                if (toEmail) {
+                if (newCheckin && toEmail) {
                     void sendAttendanceVerifiedEmail({
                         to: toEmail,
                         event,
                         attendeeName,
+                        paymentTxHash,
                         ...(mint?.ok
                             ? {
                                   chain: mint.chain,
@@ -178,28 +247,31 @@ export async function POST(request: Request) {
                 }
             }
 
-            // If the user already checked in for this event, surface that explicitly
+            const publicMint = mint
+                ? { ...mint, error: mint.ok ? undefined : publicMintError(mint.error) || undefined }
+                : undefined;
+            const mintedMessage = publicMint?.ok
+                ? 'Attendance verified and minted on-chain.'
+                : 'Attendance recorded.';
+
             if (event && !newCheckin) {
                 return NextResponse.json({
                     success: true,
                     alreadyVerified: true,
-                    message: 'You have already verified attendance for this event.',
+                    message: publicMint?.ok
+                        ? mintedMessage
+                        : 'You have already verified attendance for this event.',
+                    mint: publicMint,
+                    paymentTxHash,
                 });
             }
 
             return NextResponse.json({
                 success: true,
                 alreadyVerified: false,
-                message: mint?.ok
-                    ? `Attendance verified and minted on ${
-                          mint.chain === 'base'
-                              ? 'Base'
-                              : mint.chain === 'both'
-                                ? 'Stellar and Base'
-                                : 'Stellar (Soroban)'
-                      }.`
-                    : 'Attendance recorded.',
-                mint,
+                message: mintedMessage,
+                mint: publicMint,
+                paymentTxHash,
             });
         }
 
