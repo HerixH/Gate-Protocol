@@ -1,5 +1,9 @@
 # Gate Protocol
 
+<p align="center">
+  <img src="docs/brand/png/banner.png" alt="Gate Protocol" width="720" />
+</p>
+
 Gate Protocol is an event ticketing and attendance system. Hosts create events, guests register, and door staff check people in with a QR code or verification code.
 
 The product has two clients on one database:
@@ -193,7 +197,27 @@ docs/brand/              Logo files and share images
 contracts/               Attendance mint contracts
 ```
 
-Logo files live in [`docs/brand/`](docs/brand/README.md). The website copies are in `public/` and `src/app/`. The app copies are in `mobile/assets/`.
+## Logos
+
+The official mark is a white gate inside scanner corners, with a cyan presence dot.
+
+<p>
+  <img src="docs/brand/png/mark-512.png" alt="Dark mark" width="128" height="128" />
+  <img src="docs/brand/png/mark-light-512.png" alt="Light mark" width="128" height="128" />
+</p>
+
+<p>
+  <img src="docs/brand/png/wordmark-dark.png" alt="Dark wordmark" width="420" />
+</p>
+<p>
+  <img src="docs/brand/png/wordmark-light.png" alt="Light wordmark" width="420" />
+</p>
+
+<p>
+  <img src="docs/brand/png/share-1200x630.png" alt="Share card" width="640" />
+</p>
+
+Full logo files, colors, and usage notes are in [`docs/brand/`](docs/brand/README.md). The website copies are in `public/` and `src/app/`. The app copies are in `mobile/assets/`.
 
 ## Local setup
 

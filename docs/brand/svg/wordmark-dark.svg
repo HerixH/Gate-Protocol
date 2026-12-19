@@ -1,10 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 72" role="img" aria-label="Gate Protocol">
-  <rect width="420" height="72" fill="#000000"/>
-  <g transform="translate(8 4) scale(1)">
-    <rect width="64" height="64" fill="#000000"/>
-    <path d="M8 20V8h12M44 8h12v12M8 44v12h12M44 56h12V44" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="square"/>
-    <path d="M18 50V20h28v30h-8V28H26v22h-8Z" fill="#ffffff"/>
-    <circle cx="32" cy="36" r="4" fill="#22d3ee"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 180" role="img" aria-label="Gate Protocol">
+  <rect width="920" height="180" fill="#000000"/>
+  <g transform="translate(28 18) scale(0.28125)">
+    <g fill="none" stroke="#ffffff" stroke-width="18" stroke-linecap="square">
+      <path d="M78 168V78h90"/>
+      <path d="M344 78h90v90"/>
+      <path d="M78 344v90h90"/>
+      <path d="M344 434h90v-90"/>
+    </g>
+    <path d="M156 392V148h200v244h-52V204H208v188h-52Z" fill="#ffffff"/>
+    <circle cx="256" cy="286" r="28" fill="#22d3ee"/>
   </g>
-  <text x="88" y="46" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="28" font-weight="700" letter-spacing="3">GATE PROTOCOL</text>
+  <text x="196" y="108" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="52" font-weight="700" letter-spacing="6">GATE PROTOCOL</text>
 </svg>
