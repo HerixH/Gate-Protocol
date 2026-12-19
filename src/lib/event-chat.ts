@@ -233,7 +233,7 @@ export async function listAttendeeEvents(email: string): Promise<AttendeeEventRo
                 verifiedAt: verified.get(event.id.toLowerCase()) ?? null,
             } satisfies AttendeeEventRow;
         })
-        .filter((row): row is AttendeeEventRow => !!row)
+        .flatMap((row) => (row ? [row] : []))
         .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 }
 
