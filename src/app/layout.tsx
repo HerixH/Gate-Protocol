@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
 import { Geist, Geist_Mono, Press_Start_2P } from "next/font/google";
 import "./globals.css";
 
+import { MobileTabBar } from "@/components/MobileTabBar";
 import { Providers } from "@/components/Providers";
 
 export const viewport: Viewport = {
@@ -82,7 +84,12 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${pressStart.variable} antialiased`}
       >
-        <Providers>{children}</Providers>
+        <Providers>
+          {children}
+          <Suspense fallback={null}>
+            <MobileTabBar />
+          </Suspense>
+        </Providers>
       </body>
     </html>
   );

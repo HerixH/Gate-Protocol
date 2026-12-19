@@ -84,6 +84,12 @@
     max-width: 100%;
     min-height: 100dvh;
   }
+
+  @media (max-width: 767px) {
+    body {
+      padding-bottom: calc(4.25rem + env(safe-area-inset-bottom));
+    }
+  }
 }
 
 @theme inline {

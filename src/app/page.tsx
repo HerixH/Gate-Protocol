@@ -1513,6 +1513,12 @@ function HomeContent() {
   }, [searchParams, pathname, router]);
 
   useEffect(() => {
+    if (searchParams.get('scan') === '1') {
+      setShowScanner(true);
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
     const stepay = searchParams.get('stepay');
     if (!stepay) return;
 
@@ -2484,7 +2490,7 @@ function HomeContent() {
               aria-label={mobileNavOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={mobileNavOpen}
               onClick={() => setMobileNavOpen((o) => !o)}
-              className="md:hidden flex h-11 w-11 items-center justify-center border border-white/20 bg-black/50 text-white"
+              className="hidden h-11 w-11 items-center justify-center border border-white/20 bg-black/50 text-white"
             >
               <span className="sr-only">Menu</span>
               <span className="relative block h-3.5 w-5">
@@ -2563,7 +2569,7 @@ function HomeContent() {
             exit={{ opacity: 0, y: 8 }}
             role="status"
             onClick={() => setWalletToast(null)}
-            className="fixed bottom-4 left-4 z-[400] max-w-[min(22rem,calc(100vw-2rem))] px-4 py-2.5 border border-white/15 bg-black/88 backdrop-blur-md flex items-start gap-2.5 shadow-lg cursor-pointer pointer-events-auto"
+            className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-4 left-4 z-[400] max-w-[min(22rem,calc(100vw-2rem))] px-4 py-2.5 border border-white/15 bg-black/88 backdrop-blur-md flex items-start gap-2.5 shadow-lg cursor-pointer pointer-events-auto"
             title="Dismiss"
           >
             <div className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse shrink-0 mt-1" />
@@ -2948,6 +2954,12 @@ function HomeContent() {
                 if (scanning) return;
                 setScannerStatus(null);
                 setShowScanner(false);
+                if (searchParams.get('scan') === '1') {
+                  const next = new URLSearchParams(searchParams.toString());
+                  next.delete('scan');
+                  const q = next.toString();
+                  router.replace(q ? `${pathname}?${q}` : pathname || '/', { scroll: false });
+                }
               }}
               busy={scanning}
               status={scannerStatus}
