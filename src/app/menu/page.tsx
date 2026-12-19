@@ -43,10 +43,6 @@ export default function MenuPage() {
                         </Link>
                     ))}
                 </div>
-                <div className="border border-white/10 p-5 space-y-3">
-                    <p className="text-[9px] tracking-[0.35em] uppercase text-white/35 font-bold">Stellar wallet</p>
-                    <ConnectWalletButton fullWidth />
-                </div>
             </main>
             <PageFooter />
         </div>

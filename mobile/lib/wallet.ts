@@ -125,7 +125,18 @@ export async function connectWallet(): Promise<{ ok: true; address: string } | {
                     throw new Error('WalletConnect could not start on this site.');
                 }
                 kit.StellarWalletsKit.setWallet(walletId);
-                return kit.StellarWalletsKit.fetchAddress();
+                const result = await kit.StellarWalletsKit.fetchAddress();
+                document.getElementById('gate-mobile-wallet-picker')?.remove();
+                document.querySelectorAll('w3m-modal').forEach((node) => {
+                    const modal = node as HTMLElement & { close?: () => void };
+                    try {
+                        modal.close?.();
+                    } catch {
+                        /* ignore */
+                    }
+                    modal.style.display = 'none';
+                });
+                return result;
             })()
             : await kit.StellarWalletsKit.authModal();
         const address = (connected.address || '').trim().toUpperCase();

@@ -52,11 +52,12 @@ export function ConnectWalletButton({
         setBusy(true);
         setError(null);
         const r = await connectFreighter();
-        setBusy(false);
         if (!r.ok) {
+            setBusy(false);
             setError(r.error);
             return;
         }
+        setStellar(r.address);
         const session = await fetch('/api/attendee/session', { credentials: 'include', cache: 'no-store' })
             .then((res) => res.json())
             .catch(() => ({}));
@@ -70,6 +71,8 @@ export function ConnectWalletButton({
             const locked = typeof profile.wallet === 'string' ? profile.wallet.trim().toUpperCase() : '';
             if (locked && locked !== r.address.toUpperCase()) {
                 await disconnectFreighter();
+                setStellar(null);
+                setBusy(false);
                 setError('This email is locked to another wallet. Enter the code sent to that email to change it.');
                 return;
             }
@@ -86,11 +89,13 @@ export function ConnectWalletButton({
             const saved = await savedRes.json().catch(() => ({}));
             if (!savedRes.ok || saved.error) {
                 await disconnectFreighter();
+                setStellar(null);
+                setBusy(false);
                 setError(saved.error || 'Could not lock this wallet to your email.');
                 return;
             }
         }
-        setStellar(r.address);
+        setBusy(false);
         onStellarConnected?.(r.address);
         if (!onProfile) router.push('/mine');
     };

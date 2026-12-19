@@ -233,7 +233,6 @@ export default function MinePage() {
                     <p className="text-sm text-white/80">{name || 'Name not saved yet'}</p>
                     <p className="text-sm text-white/55">{email || 'Email not saved yet'}</p>
                     <p className="text-xs font-mono text-white/70 break-all">{lockedWallet || wallet || 'No Stellar wallet connected'}</p>
-                    <ConnectWalletButton />
                     {!needsVerify && email ? (
                         <div className="pt-2 space-y-2">
                             {changingWallet ? (

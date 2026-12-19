@@ -103,6 +103,27 @@ async function ensureWalletConnectModule(): Promise<unknown | null> {
     return g.__gateWalletConnectPromise;
 }
 
+function dismissWalletPopups() {
+    if (typeof document === 'undefined') return;
+    document.getElementById('gate-mobile-wallet-picker')?.remove();
+    const module = kitSlot().__gateWalletConnectModule as { modal?: { close?: () => void } } | undefined;
+    try {
+        module?.modal?.close?.();
+    } catch {
+        /* The WalletConnect modal may already be closed. */
+    }
+    document.querySelectorAll('w3m-modal').forEach((node) => {
+        const modal = node as HTMLElement & { close?: () => void };
+        try {
+            modal.close?.();
+        } catch {
+            /* ignore */
+        }
+        modal.classList.remove('open');
+        modal.style.display = 'none';
+    });
+}
+
 async function ensureWalletConnectOnKit(kit: KitModule): Promise<KitModule> {
     const module = await ensureWalletConnectModule();
     if (!module) {
@@ -172,6 +193,7 @@ export async function connectStellarWallet(): Promise<
             }
             kit.StellarWalletsKit.setWallet(walletId);
             const connected = await kit.StellarWalletsKit.fetchAddress();
+            dismissWalletPopups();
             const address = connected.address?.trim().toUpperCase();
             if (!address || !/^G[A-Z0-9]{55}$/.test(address)) {
                 return { ok: false, error: 'That wallet did not return a Stellar address.' };
@@ -188,11 +210,13 @@ export async function connectStellarWallet(): Promise<
             /* No wallet selected yet. */
         }
         const { address } = await kit.StellarWalletsKit.authModal();
+        dismissWalletPopups();
         if (!address || !/^G[A-Z0-9]{55}$/.test(address)) {
             return { ok: false, error: 'That wallet did not return a Stellar address.' };
         }
         return { ok: true, address };
     } catch (error) {
+        dismissWalletPopups();
         const message = kitErrorMessage(error, 'Wallet connection failed');
         if (/closed|cancel|reject|denied/i.test(message)) {
             return { ok: false, error: 'Wallet connection cancelled.' };

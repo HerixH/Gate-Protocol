@@ -27,7 +27,7 @@ function ensurePickerStyles() {
     const style = document.createElement('style');
     style.id = 'gate-mobile-wallet-picker-style';
     style.textContent = `
-      #gate-mobile-wallet-picker{position:fixed;inset:0;z-index:10070;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.72);padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+      #gate-mobile-wallet-picker{position:fixed;inset:0;z-index:10070;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.72);padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
       .gate-mobile-wallet-sheet{width:min(100%,420px);background:#111;border:1px solid rgba(255,255,255,.12);color:#fff;padding:16px}
       .gate-mobile-wallet-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
       .gate-mobile-wallet-header h2{margin:0;font-size:16px;letter-spacing:.16em;text-transform:uppercase}
