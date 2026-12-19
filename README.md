@@ -5,7 +5,6 @@ Gate Protocol is an event ticketing and attendance system. Hosts create events, 
 The product has two clients on one database:
 
 - Website: [https://www.gateprotocol.xyz](https://www.gateprotocol.xyz)
-- Backup host: [https://gatefy.vercel.app](https://gatefy.vercel.app)
 - Mobile app: Expo client in `mobile/`
 
 Guests can join with email or a Stellar wallet. Paid tickets can settle with USDC on Stellar or Mobile money.
