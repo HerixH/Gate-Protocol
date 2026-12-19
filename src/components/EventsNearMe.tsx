@@ -29,6 +29,7 @@ type Props = {
     events: NearMeEvent[];
     onSelectEvent: (id: string) => void;
     formatDate?: (iso: string) => string;
+    onNearbyIds?: (ids: string[]) => void;
 };
 
 const GEO_CACHE_KEY = 'gatefy-geo-loc-v1';
@@ -79,7 +80,7 @@ function defaultFormatDate(iso: string): string {
     }
 }
 
-export function EventsNearMe({ events, onSelectEvent, formatDate = defaultFormatDate }: Props) {
+export function EventsNearMe({ events, onSelectEvent, formatDate = defaultFormatDate, onNearbyIds }: Props) {
     const [user, setUser] = useState<GeoPoint | null>(null);
     const [locating, setLocating] = useState(false);
     const [geoError, setGeoError] = useState<string | null>(null);
@@ -201,6 +202,8 @@ export function EventsNearMe({ events, onSelectEvent, formatDate = defaultFormat
         return (close.length ? close : filtered).slice(0, 12);
     }, [filtered, user]);
 
+    const nearbyKey = nearby.map((e) => e.id).join('|');
+
     const findNearMe = async () => {
         setLocating(true);
         setGeoError(null);
@@ -213,6 +216,16 @@ export function EventsNearMe({ events, onSelectEvent, formatDate = defaultFormat
             setLocating(false);
         }
     };
+
+    useEffect(() => {
+        void findNearMe();
+        // Ask once on open so nearby events can sort without an extra tap.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    useEffect(() => {
+        onNearbyIds?.(nearbyKey ? nearbyKey.split('|') : []);
+    }, [nearbyKey, onNearbyIds]);
 
     const mapEvents = nearby.map((e) => ({
         id: e.id,
@@ -228,13 +241,15 @@ export function EventsNearMe({ events, onSelectEvent, formatDate = defaultFormat
                 <div className="min-w-0">
                     <p className="text-[10px] uppercase tracking-[0.3em] font-black text-white">Events near me</p>
                     <p className="text-[8px] font-mono text-white/35 tracking-wider mt-1">
-                        {country
-                            ? `${nearby.length} in ${country.name}`
-                            : user
-                              ? `${nearby.length} closest with a mapped location`
-                              : geocoding
-                                ? 'Finding venues'
-                                : 'Filter by country or share location'}
+                        {locating
+                            ? 'Finding events near you'
+                            : country
+                              ? `${nearby.length} in ${country.name}`
+                              : user
+                                ? `${nearby.length} closest to you`
+                                : geocoding
+                                  ? 'Finding venues'
+                                  : 'Filter by country or share location'}
                     </p>
                 </div>
                 <button

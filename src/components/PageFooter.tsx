@@ -13,7 +13,7 @@ const LINKS = [
 
 export function PageFooter() {
     return (
-        <footer className="relative z-10 border-t border-white/5 bg-[#050505] mt-auto w-full max-w-[100vw] overflow-x-clip pb-[env(safe-area-inset-bottom)]">
+        <footer className="relative z-10 hidden md:block border-t border-white/5 bg-[#050505] mt-auto w-full max-w-[100vw] overflow-x-clip pb-[env(safe-area-inset-bottom)]">
             <div className="max-w-4xl mx-auto w-full px-4 sm:px-6 lg:px-12 py-5 sm:py-6">
                 <nav
                     aria-label="Footer"

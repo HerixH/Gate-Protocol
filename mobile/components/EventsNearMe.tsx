@@ -23,7 +23,13 @@ import { Loader } from './Loader';
 
 type Located = PublicEvent & { point: GeoPoint; distance: number | null; countryCode: string };
 
-export function EventsNearMe({ events }: { events: PublicEvent[] }) {
+export function EventsNearMe({
+    events,
+    onNearbyIds,
+}: {
+    events: PublicEvent[];
+    onNearbyIds?: (ids: string[]) => void;
+}) {
     const router = useRouter();
     const [user, setUser] = useState<GeoPoint | null>(null);
     const [locating, setLocating] = useState(false);
@@ -116,6 +122,11 @@ export function EventsNearMe({ events }: { events: PublicEvent[] }) {
     }, [located, countryCode, country]);
 
     const nearby = filtered.slice(0, 12);
+    const nearbyKey = nearby.map((event) => event.id).join('|');
+
+    useEffect(() => {
+        onNearbyIds?.(nearbyKey ? nearbyKey.split('|') : []);
+    }, [nearbyKey, onNearbyIds]);
     const countryOptions = COUNTRIES.filter((item) => {
         const q = countryQuery.trim().toLowerCase();
         if (!q) return true;
@@ -195,19 +206,27 @@ export function EventsNearMe({ events }: { events: PublicEvent[] }) {
         }
     }
 
+    useEffect(() => {
+        void findNearMe();
+        // Ask once on open so nearby events can sort without an extra tap.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
     return (
         <View style={styles.wrap}>
             <View style={styles.head}>
                 <View style={{ flex: 1 }}>
                     <Text style={styles.title}>Events near me</Text>
                     <Text style={styles.meta}>
-                        {country
-                            ? `${nearby.length} in ${country.name}`
-                            : user
-                              ? `${nearby.length} closest with a mapped location`
-                              : geocoding
-                                ? 'Finding venues'
-                                : 'Filter by country or share location'}
+                        {locating
+                            ? 'Finding events near you'
+                            : country
+                              ? `${nearby.length} in ${country.name}`
+                              : user
+                                ? `${nearby.length} closest to you`
+                                : geocoding
+                                  ? 'Finding venues'
+                                  : 'Filter by country or share location'}
                     </Text>
                 </View>
                 <Pressable style={styles.locBtn} disabled={locating} onPress={() => void findNearMe()}>

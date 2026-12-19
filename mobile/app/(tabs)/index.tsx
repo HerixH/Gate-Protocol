@@ -30,6 +30,7 @@ export default function HomeScreen() {
     const [query, setQuery] = useState('');
     const [hint, setHint] = useState('');
     const [unread, setUnread] = useState(0);
+    const [nearbyOrder, setNearbyOrder] = useState<string[]>([]);
 
     const load = useCallback(async () => {
         setError('');
@@ -116,13 +117,25 @@ export default function HomeScreen() {
     return (
         <FlatList
             style={styles.screen}
-            data={loading ? [] : events}
+            data={
+                loading
+                    ? []
+                    : [...events].sort((a, b) => {
+                          if (!nearbyOrder.length) return 0;
+                          const ia = nearbyOrder.indexOf(a.id);
+                          const ib = nearbyOrder.indexOf(b.id);
+                          if (ia === -1 && ib === -1) return 0;
+                          if (ia === -1) return 1;
+                          if (ib === -1) return -1;
+                          return ia - ib;
+                      })
+            }
             keyExtractor={(item) => item.id}
             ListHeaderComponent={header}
             refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} tintColor="#fff" />}
             contentContainerStyle={styles.list}
             ListEmptyComponent={loading ? <View /> : <Text style={styles.muted}>No active events.</Text>}
-            ListFooterComponent={loading ? undefined : <EventsNearMe events={events} />}
+            ListFooterComponent={loading ? undefined : <EventsNearMe events={events} onNearbyIds={setNearbyOrder} />}
             renderItem={({ item }) => (
                 <Link href={`/event/${item.id}`} asChild>
                     <Pressable style={styles.card}>

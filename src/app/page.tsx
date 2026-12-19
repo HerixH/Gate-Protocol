@@ -156,12 +156,10 @@ function HomeContent() {
     verifyEmailCode,
     requestWalletChallenge,
     verifyWalletSignature,
-    clearEmailSession,
     refreshSession,
   } = useOrganizerSession(address);
   const [hostAuthBusy, setHostAuthBusy] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [hostSignInOpen, setHostSignInOpen] = useState(false);
   const [stellarAddress, setStellarAddress] = useState<string | null>(null);
 
   useEffect(() => {
@@ -188,6 +186,7 @@ function HomeContent() {
   const verifyInFlightRef = useRef(false);
   const [events, setEvents] = useState<Event[]>([]);
   const [eventsLoading, setEventsLoading] = useState(true);
+  const [nearbyOrder, setNearbyOrder] = useState<string[]>([]);
   const [showCreateEvent, setShowCreateEvent] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
   const [createdEvent, setCreatedEvent] = useState<Event | null>(null); // shown after creation
@@ -269,12 +268,6 @@ function HomeContent() {
     paymentTxHash?: string | null;
     paymentExplorerUrl?: string | null;
   } | null>(null);
-  const [databaseConfigured, setDatabaseConfigured] = useState<boolean | null>(null);
-  /** Draft for “Sign in as organizer” (email OTP). */
-  const [organizerSignInDraft, setOrganizerSignInDraft] = useState('');
-  const [organizerOtpDraft, setOrganizerOtpDraft] = useState('');
-  const [organizerOtpSentTo, setOrganizerOtpSentTo] = useState<string | null>(null);
-
   /** Required on `/api/events/registrations` and `/api/events/attendees` (must match this event’s organizer). */
   const organizerListAuthSuffix = useMemo(() => {
     if (!selectedEvent) return '';
@@ -605,14 +598,13 @@ function HomeContent() {
     fetch('/api/app-config', { cache: 'no-store' })
       .then((r) => r.json())
       .then((d) => {
-        setDatabaseConfigured(!!d.databaseConfigured);
         setMintConfig({
           soroban: d.mintSoroban !== false,
           base: !!d.mintBase,
         });
         setStepayEnabled(!!d.stepayEnabled);
       })
-      .catch(() => setDatabaseConfigured(false));
+      .catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -947,41 +939,6 @@ function HomeContent() {
     }
   };
 
-  const handleOrganizerSignInSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setHostAuthBusy(true);
-    try {
-      if (!organizerOtpSentTo) {
-        const r = await requestEmailCode(organizerSignInDraft);
-        if (!r.ok) {
-          showWalletToast(r.error);
-          return;
-        }
-        setOrganizerOtpSentTo(r.email);
-        setOrganizerOtpDraft('');
-        showWalletToast(r.message);
-        return;
-      }
-      const v = await verifyEmailCode(organizerOtpSentTo, organizerOtpDraft);
-      if (!v.ok) {
-        showWalletToast(v.error);
-        return;
-      }
-      setOrganizerSignInDraft('');
-      setOrganizerOtpDraft('');
-      setOrganizerOtpSentTo(null);
-      showWalletToast('Host session verified and stored in the database.');
-    } finally {
-      setHostAuthBusy(false);
-    }
-  };
-
-  const clearOrganizerEmailSession = async () => {
-    await clearEmailSession();
-    setOrganizerOtpSentTo(null);
-    setOrganizerOtpDraft('');
-    showWalletToast('Host session signed out.');
-  };
 
   const handleScan = async (data: string, emailFromScanner?: string) => {
     if (verifyInFlightRef.current) return;
@@ -2609,29 +2566,6 @@ function HomeContent() {
               <p className="text-[15px] sm:text-lg lg:text-2xl text-secondary/85 font-light leading-relaxed">
                 A digital imprint of your physical journey. Immutable, elegant, and verified on the Blockchain architecture.
               </p>
-
-              <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 lg:gap-6 w-full">
-                <button
-                  onClick={() => setShowScanner(true)}
-                  className="btn-premium flex w-full sm:w-auto items-center justify-center gap-4 py-4 min-h-[48px] lg:py-4"
-                >
-                  <span className="tracking-[0.14em] sm:tracking-[0.2em] uppercase text-xs sm:text-sm font-bold">Initiate Scan</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowCreateEvent(true);
-                    if (!address) {
-                      setForm(f => ({ ...f, isBlockchain: false }));
-                    }
-                  }}
-                  className="w-full sm:w-auto px-6 sm:px-8 py-4 min-h-[48px] lg:py-4 border border-white/20 text-white font-medium hover:bg-white/5 transition-all flex items-center justify-center"
-                >
-                  <span className="tracking-[0.14em] sm:tracking-[0.2em] uppercase text-xs sm:text-sm font-bold">Create Event</span>
-                </button>
-              </div>
-
             </div>
           </motion.div>
 
@@ -2643,161 +2577,6 @@ function HomeContent() {
             transition={{ duration: 1.2, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
             className="space-y-8 pb-12 w-full min-w-0 max-w-full lg:sticky lg:top-32 scroll-mt-28 lg:scroll-mt-36"
           >
-            {/* Live Events */}
-            {/* Session: DB status + wallet + email registration (this event) */}
-            <div className="border border-white/12 bg-white/[0.03] backdrop-blur-3xl p-4 sm:p-5 space-y-3 w-full min-w-0 max-w-full box-border">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] uppercase tracking-[0.22em] font-black text-white">Your session</p>
-                {databaseConfigured ? (
-                  <span className="text-[10px] text-emerald-400/90 flex items-center gap-1.5 font-mono">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                    Connected
-                  </span>
-                ) : databaseConfigured === false ? (
-                  <span className="text-[10px] text-amber-400/90 font-mono">Offline</span>
-                ) : (
-                  <span className="text-[10px] text-white/30 font-mono">…</span>
-                )}
-              </div>
-              <div className="space-y-2 text-[11px] sm:text-[9px] font-mono tracking-wider">
-                {isConnected && address && (
-                  <div className="flex items-start justify-between gap-2 pt-1 border-t border-white/[0.06]">
-                    <span className="text-white/45 uppercase tracking-[0.16em] shrink-0">Wallet</span>
-                    <span className="text-white/85 text-right break-all">
-                      {address.slice(0, 6)}...{address.slice(-4)}
-                    </span>
-                  </div>
-                )}
-                <div className="pt-2 border-t border-white/[0.06] space-y-2">
-                  <button
-                    type="button"
-                    onClick={() => setHostSignInOpen((o) => !o)}
-                    className="w-full flex items-center justify-between gap-2 text-left md:pointer-events-none"
-                    aria-expanded={hostSignInOpen || hostSignedIn}
-                  >
-                    <span className="text-white/55 uppercase tracking-[0.16em] text-[11px] sm:text-[9px] font-bold">
-                      Host sign-in
-                    </span>
-                    <span className="md:hidden text-[10px] text-white/40 uppercase tracking-widest">
-                      {hostSignInOpen || hostSignedIn ? 'Hide' : 'Show'}
-                    </span>
-                  </button>
-                  <div className={`space-y-2 ${hostSignInOpen || hostSignedIn ? 'block' : 'hidden'} md:block`}>
-                  <p className="text-[11px] sm:text-[8px] text-white/45 sm:text-white/25 leading-relaxed">
-                    Verify email with a code or sign a wallet challenge. Connecting a wallet alone is not enough.
-                  </p>
-                  {hostSignedIn && (organizerSessionEmail || sessionWallet) ? (
-                    <div className="space-y-2">
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="text-white/40 uppercase tracking-[0.2em] shrink-0 text-[8px]">Signed in</span>
-                        <span className="text-white/75 text-right break-all text-[9px] font-mono">
-                          {organizerSessionEmail || sessionWallet}
-                        </span>
-                      </div>
-                      {address && (!sessionWallet || sessionWallet !== address.toLowerCase()) && (
-                        <button
-                          type="button"
-                          disabled={hostAuthBusy}
-                          onClick={async () => {
-                            const r = await signInHostWallet();
-                            showWalletToast(r.ok ? 'Wallet host session saved.' : r.error);
-                          }}
-                          className="text-[8px] font-bold tracking-[0.2em] uppercase text-blue-300/90 hover:text-white border border-blue-500/30 px-2 py-1.5 w-full disabled:opacity-50"
-                        >
-                          {hostAuthBusy ? 'Waiting…' : 'Sign wallet as host'}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => void clearOrganizerEmailSession()}
-                        className="text-[8px] font-bold tracking-[0.2em] uppercase text-white/35 hover:text-white border border-white/10 px-2 py-1.5 w-full"
-                      >
-                        Sign out host
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      {address ? (
-                        <button
-                          type="button"
-                          disabled={hostAuthBusy}
-                          onClick={async () => {
-                            const r = await signInHostWallet();
-                            showWalletToast(r.ok ? 'Wallet host session saved.' : r.error);
-                          }}
-                          className="w-full py-2.5 bg-white text-black text-[8px] font-black tracking-[0.12em] sm:tracking-[0.2em] uppercase hover:bg-neutral-200 disabled:opacity-50"
-                        >
-                          {hostAuthBusy ? 'Waiting for signature…' : 'Sign wallet as host'}
-                        </button>
-                      ) : null}
-                      <form onSubmit={handleOrganizerSignInSubmit} className="space-y-2">
-                        {!organizerOtpSentTo ? (
-                          <input
-                            type="email"
-                            value={organizerSignInDraft}
-                            onChange={e => setOrganizerSignInDraft(e.target.value)}
-                            placeholder="you@company.com"
-                            autoComplete="email"
-                            className="w-full bg-white/[0.04] border border-white/10 px-3 py-2.5 text-white text-[11px] font-mono placeholder:text-white/20 focus:outline-none focus:border-white/25"
-                          />
-                        ) : (
-                          <input
-                            type="text"
-                            inputMode="numeric"
-                            maxLength={6}
-                            value={organizerOtpDraft}
-                            onChange={e => setOrganizerOtpDraft(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                            placeholder="6-digit code"
-                            className="w-full bg-white/[0.04] border border-white/10 px-3 py-2.5 text-white text-[11px] font-mono placeholder:text-white/20 focus:outline-none focus:border-white/25"
-                          />
-                        )}
-                        <button
-                          type="submit"
-                          disabled={hostAuthBusy}
-                          className="w-full min-h-[44px] py-3 bg-white text-black text-[10px] sm:text-[8px] font-black tracking-[0.12em] sm:tracking-[0.2em] uppercase hover:bg-neutral-200 disabled:opacity-50"
-                        >
-                          {hostAuthBusy
-                            ? 'Working…'
-                            : organizerOtpSentTo
-                              ? 'Verify code'
-                              : 'Email code as host'}
-                        </button>
-                      </form>
-                    </div>
-                  )}
-                  </div>
-                </div>
-                {selectedEvent?.isBlockchain === false &&
-                  eventRegProfile?.email &&
-                  isUserRegistered && (
-                    <div className="pt-1 border-t border-white/[0.06] space-y-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-white/40 uppercase tracking-[0.2em]">Registered</span>
-                        <span className="text-white/70 text-right break-all">{eventRegProfile.email}</span>
-                      </div>
-                      {eventRegProfile.name ? (
-                        <p className="text-[10px] text-white/90 font-sans font-medium tracking-tight pl-0">
-                          {eventRegProfile.name}
-                        </p>
-                      ) : null}
-                    </div>
-                  )}
-                {selectedEvent && selectedEvent.isBlockchain !== false && isUserRegistered && (
-                  <div className="pt-1 border-t border-white/[0.06] space-y-1">
-                    <span className="text-emerald-500/85 text-[9px] uppercase tracking-[0.2em] font-bold">
-                      Registered for this event
-                    </span>
-                    {eventRegProfile?.name ? (
-                      <p className="text-[10px] text-white/85 font-sans tracking-tight">{eventRegProfile.name}</p>
-                    ) : null}
-                    {eventRegProfile?.email ? (
-                      <p className="text-[9px] font-mono text-white/45 break-all">{eventRegProfile.email}</p>
-                    ) : null}
-                  </div>
-                )}
-              </div>
-            </div>
-
             <div className="space-y-4">
               <AttendeeDiscover
                 onSelect={(eventId) => {
@@ -2823,7 +2602,19 @@ function HomeContent() {
                   </div>
                 ) : (
                   <div className="divide-y divide-white/[0.05]">
-                    {events.filter(ev => !isPast(ev.date, ev.endDate)).map((ev, i) => (
+                    {events
+                      .filter(ev => !isPast(ev.date, ev.endDate))
+                      .slice()
+                      .sort((a, b) => {
+                        if (!nearbyOrder.length) return 0;
+                        const ia = nearbyOrder.indexOf(a.id);
+                        const ib = nearbyOrder.indexOf(b.id);
+                        if (ia === -1 && ib === -1) return 0;
+                        if (ia === -1) return 1;
+                        if (ib === -1) return -1;
+                        return ia - ib;
+                      })
+                      .map((ev, i) => (
                       <motion.button
                         key={ev.id}
                         initial={{ opacity: 0 }}
@@ -2897,6 +2688,7 @@ function HomeContent() {
                   const ev = events.find((e) => e.id === id);
                   if (ev) setSelectedEvent(ev);
                 }}
+                onNearbyIds={setNearbyOrder}
                 formatDate={formatDate}
               />
             ) : null}
@@ -2923,16 +2715,6 @@ function HomeContent() {
                 </Link>
               </div>
             ) : null}
-
-            {/* Protocol info */}
-            <div className="space-y-2">
-              <p className="text-[10px] uppercase tracking-[0.3em] font-black text-white">Protocol Info</p>
-              <div className="text-xs font-mono tracking-widest leading-loose text-secondary">
-                v1.2.0_MINT_AUTH<br />
-                SHA_256_VERIFIED<br />
-                NON_TRANSFERABLE_ASSET
-              </div>
-            </div>
           </motion.div>
         </div>
       </main>
@@ -4290,7 +4072,7 @@ function HomeContent() {
         )}
       </AnimatePresence>
 
-      <footer className="relative z-10 border-t border-white/5 bg-[#050505] w-full max-w-[100vw] overflow-x-clip pb-[env(safe-area-inset-bottom)]">
+      <footer className="relative z-10 hidden md:block border-t border-white/5 bg-[#050505] w-full max-w-[100vw] overflow-x-clip pb-[env(safe-area-inset-bottom)]">
         <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-12 py-5 sm:py-6 flex flex-col items-center gap-4">
           <nav
             aria-label="Footer"
