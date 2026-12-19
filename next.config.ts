@@ -40,6 +40,11 @@ const nextConfig: NextConfig = {
       "@react-native-async-storage/async-storage": asyncStorageStub,
       "@stellar/freighter-api": varialSdk,
     };
+    config.module.rules.push({
+      test: /[\\/]stellar-wallets-kit[\\/].*[\\/]button\.js$/,
+      enforce: "pre",
+      use: [path.join(projectRoot, "scripts/swk-ease-loader.cjs")],
+    });
     return config;
   },
 };

@@ -108,9 +108,13 @@ export default function MinePage() {
             if (typeof profile.wallet === 'string' && profile.wallet.trim()) {
                 setLockedWallet(profile.wallet.trim().toUpperCase());
             }
+            if (typeof profile.name === 'string' && profile.name.trim()) {
+                setName(profile.name.trim());
+            }
             const connected = readStellarAddress();
-            if (connected) {
-                const bound = await fetch('/api/profile/attendee', {
+            const savedWallet = typeof profile.wallet === 'string' ? profile.wallet.trim().toUpperCase() : '';
+            if (connected && (!savedWallet || savedWallet === connected.toUpperCase())) {
+                const boundRes = await fetch('/api/profile/attendee', {
                     method: 'POST',
                     credentials: 'include',
                     headers: { 'Content-Type': 'application/json' },
@@ -119,9 +123,15 @@ export default function MinePage() {
                         name: nextName || saved.name || session.email.split('@')[0],
                         wallet: connected,
                     }),
-                }).then((res) => res.json());
-                if (bound.error) setError(bound.error);
-                else if (bound.wallet) setLockedWallet(String(bound.wallet).toUpperCase());
+                });
+                const bound = await boundRes.json().catch(() => ({}));
+                if (!boundRes.ok || bound.error) {
+                    if (bound.error) setError(bound.error);
+                } else if (bound.wallet) {
+                    setLockedWallet(String(bound.wallet).toUpperCase());
+                }
+            } else if (connected && savedWallet && savedWallet !== connected.toUpperCase()) {
+                setError('This email is locked to another wallet. Enter the code sent to that email to change it.');
             }
             const mineRes = await fetch('/api/attendee/events', { credentials: 'include', cache: 'no-store' });
             const mine = await mineRes.json().catch(() => ({}));
@@ -209,9 +219,7 @@ export default function MinePage() {
                 <Link href="/" aria-label="Gate Protocol">
                     <BrandMark size={40} />
                 </Link>
-                <Link href="/" className="text-[9px] tracking-[0.3em] uppercase text-white/40 hover:text-white font-bold">
-                    Back
-                </Link>
+                <ConnectWalletButton compact />
             </nav>
             <main className="pt-28 pb-20 px-5 lg:px-10 max-w-2xl mx-auto w-full space-y-6">
                 <div>
@@ -239,12 +247,15 @@ export default function MinePage() {
                                     {walletOtpSent ? (
                                         <input
                                             value={walletOtp}
-                                            onChange={(e) => setWalletOtp(e.target.value)}
+                                            onChange={(e) => setWalletOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
                                             placeholder="6-digit code from your email"
+                                            inputMode="numeric"
+                                            autoComplete="one-time-code"
                                             className="w-full bg-white/[0.04] border border-white/10 px-3 py-3 text-white"
                                         />
                                     ) : null}
                                     {walletHint ? <p className="text-xs text-white/45">{walletHint}</p> : null}
+                                    {error ? <p className="text-sm text-red-300">{error}</p> : null}
                                     <button
                                         type="button"
                                         disabled={busy}
@@ -252,6 +263,10 @@ export default function MinePage() {
                                             const nextWallet = draftWallet.trim().toUpperCase();
                                             if (!/^G[A-Z0-9]{55}$/.test(nextWallet)) {
                                                 setError('Enter a Stellar address that starts with G.');
+                                                return;
+                                            }
+                                            if (walletOtpSent && !/^\d{6}$/.test(walletOtp.trim())) {
+                                                setError('Enter the 6-digit code from your email.');
                                                 return;
                                             }
                                             setBusy(true);
@@ -270,7 +285,7 @@ export default function MinePage() {
                                                         if (sent.devCode) setWalletOtp(sent.devCode);
                                                         return;
                                                     }
-                                                    const verified = await fetch('/api/profile/attendee/verify', {
+                                                    const verifiedRes = await fetch('/api/profile/attendee/verify', {
                                                         method: 'POST',
                                                         credentials: 'include',
                                                         headers: { 'Content-Type': 'application/json' },
@@ -280,9 +295,13 @@ export default function MinePage() {
                                                             wallet: nextWallet,
                                                             code: walletOtp.trim(),
                                                         }),
-                                                    }).then((r) => r.json());
-                                                    if (verified.error) throw new Error(verified.error);
+                                                    });
+                                                    const verified = await verifiedRes.json().catch(() => ({}));
+                                                    if (!verifiedRes.ok || verified.error) {
+                                                        throw new Error(verified.error || 'Could not change this wallet.');
+                                                    }
                                                     setLockedWallet(nextWallet);
+                                                    setWallet(nextWallet);
                                                     setChangingWallet(false);
                                                     setWalletOtpSent(false);
                                                     setWalletOtp('');
@@ -314,11 +333,11 @@ export default function MinePage() {
                             ) : (
                                 <button
                                     type="button"
-                                    onClick={() => {
-                                        setDraftWallet('');
-                                        setChangingWallet(true);
-                                        setError('');
-                                    }}
+                                        onClick={() => {
+                                            setDraftWallet((wallet || lockedWallet || '').toUpperCase());
+                                            setChangingWallet(true);
+                                            setError('');
+                                        }}
                                     className="text-[10px] tracking-[0.2em] uppercase text-white/45 hover:text-white font-bold"
                                 >
                                     Change wallet
@@ -342,8 +361,10 @@ export default function MinePage() {
                         {otpSent ? (
                             <input
                                 value={otp}
-                                onChange={(e) => setOtp(e.target.value)}
+                                onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
                                 placeholder="6-digit code"
+                                inputMode="numeric"
+                                autoComplete="one-time-code"
                                 className="w-full bg-white/[0.04] border border-white/10 px-3 py-3 text-white"
                             />
                         ) : null}
@@ -355,6 +376,10 @@ export default function MinePage() {
                                 const mail = (draft || email).trim().toLowerCase();
                                 if (!mail.includes('@')) {
                                     setError('Enter a valid email address.');
+                                    return;
+                                }
+                                if (otpSent && !/^\d{6}$/.test(otp.trim())) {
+                                    setError('Enter the 6-digit code from your email.');
                                     return;
                                 }
                                 setBusy(true);
@@ -385,7 +410,9 @@ export default function MinePage() {
                                         }).then((r) => r.json());
                                         if (verified.error) throw new Error(verified.error);
                                         const connected = readStellarAddress();
-                                        if (connected) {
+                                        const locked =
+                                            typeof verified.wallet === 'string' ? verified.wallet.trim().toUpperCase() : '';
+                                        if (connected && (!locked || locked === connected.toUpperCase())) {
                                             await fetch('/api/profile/attendee', {
                                                 method: 'POST',
                                                 credentials: 'include',

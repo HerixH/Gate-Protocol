@@ -8,6 +8,7 @@
         "build": "next build",
         "start": "next start",
         "lint": "eslint",
+        "postinstall": "node scripts/patch-stellar-wallets-kit.mjs",
         "deploy:poap:sepolia": "hardhat run scripts/deploy.js --network baseSepolia",
         "deploy:poap:base": "hardhat run scripts/deploy.js --network base"
     },

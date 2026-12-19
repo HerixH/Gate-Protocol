@@ -22,9 +22,7 @@ export default function MenuPage() {
                 <Link href="/" aria-label="Gate Protocol">
                     <BrandMark size={40} />
                 </Link>
-                <Link href="/" className="text-[9px] tracking-[0.3em] uppercase text-white/40 hover:text-white font-bold">
-                    Home
-                </Link>
+                <ConnectWalletButton compact />
             </nav>
             <main className="pt-28 pb-16 px-5 max-w-2xl mx-auto w-full flex-1 space-y-6">
                 <div>

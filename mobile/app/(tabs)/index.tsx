@@ -79,14 +79,6 @@ export default function HomeScreen() {
             <Text style={styles.lead}>
                 A digital imprint of your physical journey. Immutable, elegant, and verified on the Blockchain architecture.
             </Text>
-            <View style={styles.actions}>
-                <Pressable style={styles.primary} onPress={() => router.push('/checkin')}>
-                    <Text style={styles.primaryText}>Initiate Scan</Text>
-                </Pressable>
-                <Pressable style={styles.secondary} onPress={() => router.push('/host')}>
-                    <Text style={styles.secondaryText}>Create Event</Text>
-                </Pressable>
-            </View>
             <View style={styles.sectionRow}>
                 <Text style={styles.section}>Live events</Text>
                 <Text style={styles.sectionCount}>{loading ? '…' : `${events.length} active`}</Text>
@@ -183,11 +175,6 @@ const styles = StyleSheet.create({
     kickerMeta: { color: 'rgba(255,255,255,0.38)', letterSpacing: 1.4, textTransform: 'uppercase', fontSize: 10, fontWeight: '700' },
     heroTitle: { color: colors.text, fontSize: 36, lineHeight: 34, fontWeight: '600', letterSpacing: -1.1 },
     lead: { color: colors.muted, fontSize: 14, lineHeight: 20 },
-    actions: { flexDirection: 'row', gap: 8, marginTop: 2, marginBottom: 6 },
-    primary: { flex: 1, backgroundColor: colors.text, minHeight: 46, alignItems: 'center', justifyContent: 'center' },
-    primaryText: { color: '#000', fontWeight: '800', textTransform: 'uppercase', letterSpacing: 1.1, fontSize: 12 },
-    secondary: { flex: 1, borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)', minHeight: 46, alignItems: 'center', justifyContent: 'center' },
-    secondaryText: { color: colors.text, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 1, fontSize: 11 },
     sectionRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 8 },
     section: { color: colors.text, fontSize: 22, fontWeight: '800' },
     sectionCount: { color: colors.faint, fontSize: 11, fontWeight: '700', letterSpacing: 1.2, textTransform: 'uppercase', marginBottom: 4 },

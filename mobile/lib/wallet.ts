@@ -62,6 +62,9 @@ async function ensureKit(): Promise<KitModule> {
     const g = globalThis as KitGlobal;
     if (!g.__gateStellarKit) {
         g.__gateStellarKit = (async () => {
+            const litHost = globalThis as typeof globalThis & { litIssuedWarnings?: Set<string> };
+            litHost.litIssuedWarnings ??= new Set();
+            litHost.litIssuedWarnings.add('dev-mode');
             const kit = await import('@creit.tech/stellar-wallets-kit');
             const { defaultModules } = await import('@creit.tech/stellar-wallets-kit/modules/utils');
             const config = await getConfig().catch(() => null);

@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { getSupabase, isSupabaseConfigured } from '@/lib/supabase';
-import { dbStoreEmailOtp, dbVerifyEmailOtp } from '@/lib/organizer-session-db';
+import { dbConsumeEmailOtp, dbStoreEmailOtp, dbVerifyEmailOtp } from '@/lib/organizer-session-db';
 
 const STELLAR = /^G[A-Z0-9]{55}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -218,6 +218,10 @@ export async function requestProfileOtp(email: string) {
     return dbStoreEmailOtp(profileOtpKey(email));
 }
 
-export async function verifyProfileOtp(email: string, code: string) {
-    return dbVerifyEmailOtp(profileOtpKey(email), code);
+export async function verifyProfileOtp(email: string, code: string, opts?: { consume?: boolean }) {
+    return dbVerifyEmailOtp(profileOtpKey(email), code, opts);
+}
+
+export async function consumeProfileOtp(email: string) {
+    await dbConsumeEmailOtp(profileOtpKey(email));
 }

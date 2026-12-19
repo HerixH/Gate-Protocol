@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BrowserMultiFormatReader } from '@zxing/library';
 import { GateLoader } from '@/components/GateLoader';
+import { ConnectStellarButton } from '@/components/ConnectStellarButton';
 
 interface ScannerProps {
     onScan: (data: string, email?: string) => void | Promise<void>;
@@ -15,6 +16,7 @@ interface ScannerProps {
     needEmail?: boolean;
     /** Prefill from session / profile */
     initialEmail?: string;
+    onWalletConnected?: (address: string) => void;
 }
 
 export const Scanner: React.FC<ScannerProps> = ({
@@ -24,12 +26,19 @@ export const Scanner: React.FC<ScannerProps> = ({
     status = null,
     needEmail = false,
     initialEmail = '',
+    onWalletConnected,
 }) => {
     const videoRef = useRef<HTMLVideoElement>(null);
     const [manualMode, setManualMode] = useState(true);
     const [manualCode, setManualCode] = useState('');
     const [email, setEmail] = useState(initialEmail);
     const submittingRef = useRef(false);
+    const onScanRef = useRef(onScan);
+    const needEmailRef = useRef(needEmail);
+    const emailRef = useRef(email);
+    onScanRef.current = onScan;
+    needEmailRef.current = needEmail;
+    emailRef.current = email;
 
     useEffect(() => {
         setEmail(initialEmail);
@@ -37,33 +46,50 @@ export const Scanner: React.FC<ScannerProps> = ({
 
     useEffect(() => {
         if (manualMode || busy) return;
+        const video = videoRef.current;
+        if (!video) return;
         const codeReader = new BrowserMultiFormatReader();
+        let cancelled = false;
+        codeReader.tryPlayVideo = async (videoElement: HTMLVideoElement) => {
+            if (!videoElement.paused && videoElement.readyState >= 2) return;
+            try {
+                await videoElement.play();
+            } catch {
+                /* Autoplay can fail until the user gesture; ZXing retries on canplay. */
+            }
+        };
 
-        if (videoRef.current) {
-            codeReader.decodeFromVideoDevice(null, videoRef.current, (result, err) => {
-                if (result && !submittingRef.current) {
-                    if (needEmail && !email.trim()) {
-                        setManualMode(true);
-                        return;
-                    }
-                    submittingRef.current = true;
-                    void Promise.resolve(
-                        onScan(result.getText().trim().toUpperCase(), email.trim() || undefined)
-                    ).finally(() => {
-                        submittingRef.current = false;
-                    });
-                    codeReader.reset();
+        void codeReader.decodeFromVideoDevice(null, video, (result, err) => {
+            if (cancelled) return;
+            if (result && !submittingRef.current) {
+                if (needEmailRef.current && !emailRef.current.trim()) {
+                    setManualMode(true);
+                    return;
                 }
-                if (err && !(err.name === 'NotFoundException')) {
-                    console.error(err);
-                }
-            });
-        }
+                submittingRef.current = true;
+                void Promise.resolve(
+                    onScanRef.current(result.getText().trim().toUpperCase(), emailRef.current.trim() || undefined)
+                ).finally(() => {
+                    submittingRef.current = false;
+                });
+                codeReader.reset();
+            }
+            if (err && err.name !== 'NotFoundException') {
+                console.error(err);
+            }
+        });
 
         return () => {
+            cancelled = true;
             codeReader.reset();
+            video.pause();
+            const stream = video.srcObject;
+            if (stream instanceof MediaStream) {
+                stream.getTracks().forEach((track) => track.stop());
+            }
+            video.srcObject = null;
         };
-    }, [onScan, manualMode, busy, needEmail, email]);
+    }, [manualMode, busy]);
 
     const handleManualSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -77,90 +103,114 @@ export const Scanner: React.FC<ScannerProps> = ({
         });
     };
 
+    const fieldClass =
+        'w-full min-h-[52px] bg-white/[0.03] border border-white/15 px-4 py-3 text-center font-mono text-white placeholder:text-white/35 focus:outline-none focus:border-white/40 transition-colors disabled:opacity-50';
+
     return (
-        <div className="fixed inset-0 z-[300] bg-black/95 backdrop-blur-3xl flex items-center justify-center p-4 lg:p-8">
-            <div className="relative w-full max-w-xl border border-white/10 bg-black overflow-hidden">
-                <div className="p-6 lg:p-8 flex items-center justify-between border-b border-white/5">
-                    <div className="flex items-center gap-4">
-                        <span className="text-[10px] font-bold tracking-[0.3em] uppercase">
-                            {busy ? 'Verifying…' : 'Auth_Session_Active'}
+        <div className="fixed inset-0 z-[300] bg-black/95 backdrop-blur-3xl flex items-start sm:items-center justify-center px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[calc(4.75rem+env(safe-area-inset-bottom))] sm:p-6 md:pb-6">
+            <div className="relative w-full max-w-xl max-h-[min(100%,calc(100dvh-6.25rem))] sm:max-h-[min(92dvh,44rem)] border border-white/10 bg-black overflow-y-auto">
+                <div className="sticky top-0 z-10 flex items-center justify-between gap-3 px-4 py-3.5 sm:px-6 border-b border-white/10 bg-black">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="text-[10px] font-bold tracking-[0.22em] uppercase truncate">
+                            {busy ? 'Verifying…' : 'Auth session active'}
                         </span>
                         <div
-                            className={`w-1.5 h-1.5 rounded-full animate-pulse ${busy ? 'bg-amber-400' : 'bg-accent'}`}
+                            className={`w-1.5 h-1.5 rounded-full shrink-0 animate-pulse ${busy ? 'bg-amber-400' : 'bg-accent'}`}
                         />
                     </div>
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        disabled={busy}
+                        aria-label="Close"
+                        className="shrink-0 h-9 w-9 border border-white/20 text-white/80 hover:bg-white/10 disabled:opacity-40"
+                    >
+                        ×
+                    </button>
                 </div>
 
-                <div className="relative min-h-[220px] aspect-video bg-neutral-950 overflow-hidden flex items-center justify-center">
-                    {!manualMode ? (
-                        <>
-                            <video ref={videoRef} className="w-full h-full object-cover opacity-60 grayscale" />
-                            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                                <div className="w-48 h-48 border border-white/20">
-                                    <div className="absolute top-0 left-0 w-2 h-2 border-t border-l border-white -translate-x-px -translate-y-px" />
-                                    <div className="absolute top-0 right-0 w-2 h-2 border-t border-r border-white translate-x-px -translate-y-px" />
-                                    <div className="absolute bottom-0 left-0 w-2 h-2 border-b border-l border-white -translate-x-px translate-y-px" />
-                                    <div className="absolute bottom-0 right-0 w-2 h-2 border-b border-r border-white translate-x-px translate-y-px" />
-                                </div>
-                            </div>
-                        </>
-                    ) : (
-                        <form onSubmit={handleManualSubmit} className="w-full px-6 lg:px-12 space-y-5 py-4">
-                            <div className="space-y-3">
-                                <label className="text-[10px] uppercase tracking-[0.4em] text-white/50 font-bold block text-center">
-                                    Enter Verification Code
+                <div className="px-4 py-5 sm:px-6 sm:py-6 space-y-5">
+                    {needEmail ? (
+                        <div className="space-y-2">
+                            <label
+                                htmlFor="scan-email"
+                                className="block text-[10px] uppercase tracking-[0.18em] text-white/55 font-bold"
+                            >
+                                Registration email
+                            </label>
+                            <input
+                                id="scan-email"
+                                type="email"
+                                value={email}
+                                disabled={busy}
+                                onChange={(e) => setEmail(e.target.value)}
+                                placeholder="you@example.com"
+                                autoComplete="email"
+                                className={`${fieldClass} text-sm`}
+                            />
+                        </div>
+                    ) : null}
+
+                    {manualMode ? (
+                        <form onSubmit={handleManualSubmit} className="space-y-5">
+                            <div className="space-y-2">
+                                <label
+                                    htmlFor="scan-code"
+                                    className="block text-[10px] uppercase tracking-[0.18em] text-white/55 font-bold"
+                                >
+                                    Enter verification code
                                 </label>
                                 <input
-                                    autoFocus
+                                    id="scan-code"
                                     type="text"
                                     value={manualCode}
                                     disabled={busy}
-                                    onChange={(e) => setManualCode(e.target.value)}
+                                    onChange={(e) => setManualCode(e.target.value.toUpperCase())}
                                     placeholder="E.G. XJ39K2L"
-                                    className="w-full bg-white/[0.03] border border-white/10 px-6 py-4 text-center text-xl lg:text-2xl font-mono text-white placeholder:text-white/10 focus:outline-none focus:border-white/30 transition-all tracking-[0.3em] uppercase disabled:opacity-50"
+                                    autoCapitalize="characters"
+                                    autoCorrect="off"
+                                    spellCheck={false}
+                                    inputMode="text"
+                                    className={`${fieldClass} text-lg sm:text-xl tracking-[0.16em] sm:tracking-[0.22em] uppercase`}
                                 />
                             </div>
-                            {needEmail ? (
-                                <div className="space-y-3">
-                                    <label className="text-[10px] uppercase tracking-[0.4em] text-white/50 font-bold block text-center">
-                                        Registration email
-                                    </label>
-                                    <input
-                                        type="email"
-                                        value={email}
-                                        disabled={busy}
-                                        onChange={(e) => setEmail(e.target.value)}
-                                        placeholder="you@example.com"
-                                        autoComplete="email"
-                                        className="w-full bg-white/[0.03] border border-white/10 px-4 py-3 text-center text-sm font-mono text-white placeholder:text-white/10 focus:outline-none focus:border-white/30 transition-all disabled:opacity-50"
-                                    />
-                                </div>
-                            ) : null}
                             <button
                                 type="submit"
                                 disabled={busy || !manualCode.trim() || (needEmail && !email.trim())}
-                                className="w-full py-4 border border-white/20 hover:bg-white hover:text-black transition-all text-[10px] font-bold tracking-[0.3em] uppercase disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-inherit"
+                                className="w-full min-h-[52px] px-4 border border-white/25 bg-white text-black hover:bg-neutral-200 transition-colors text-[11px] font-bold tracking-[0.16em] uppercase disabled:opacity-40 disabled:hover:bg-white"
                             >
-                                {busy ? 'Verifying attendance…' : 'Authenticate Manual Input'}
+                                {busy ? 'Verifying attendance…' : 'Authenticate'}
                             </button>
                         </form>
+                    ) : (
+                        <div className="space-y-3">
+                            <p className="text-[10px] uppercase tracking-[0.18em] text-white/55 font-bold">
+                                Optical scan
+                            </p>
+                            <div className="relative aspect-[4/3] sm:aspect-video bg-neutral-950 overflow-hidden border border-white/10">
+                                <video ref={videoRef} className="w-full h-full object-cover opacity-60 grayscale" />
+                                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                                    <div className="relative w-40 h-40 sm:w-48 sm:h-48 border border-white/20">
+                                        <div className="absolute top-0 left-0 w-2 h-2 border-t border-l border-white -translate-x-px -translate-y-px" />
+                                        <div className="absolute top-0 right-0 w-2 h-2 border-t border-r border-white translate-x-px -translate-y-px" />
+                                        <div className="absolute bottom-0 left-0 w-2 h-2 border-b border-l border-white -translate-x-px translate-y-px" />
+                                        <div className="absolute bottom-0 right-0 w-2 h-2 border-b border-r border-white translate-x-px translate-y-px" />
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                {!busy ? <div className="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse" /> : null}
+                                <span className="text-[10px] uppercase tracking-[0.16em] font-mono text-white/55">
+                                    {busy ? 'Verifying' : 'Point the camera at the code'}
+                                </span>
+                            </div>
+                        </div>
                     )}
 
-                    <div className="absolute bottom-6 left-8">
-                        <div className="flex items-center gap-2">
-                            {!manualMode && !busy && <div className="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse" />}
-                            <span className="text-[10px] uppercase tracking-[0.2em] font-mono opacity-80">
-                                {busy ? 'Verify.in_progress' : manualMode ? 'Input.buffer' : 'Capture.raw'}
-                            </span>
-                        </div>
-                    </div>
-                </div>
-
-                <div className="p-6 md:p-10 flex flex-col items-center gap-6">
-                    {busy ? <GateLoader label="Verifying attendance" className="py-2" /> : null}
+                    {busy ? <GateLoader label="Verifying attendance" className="py-1" /> : null}
                     {status ? (
                         <p
-                            className={`text-[10px] uppercase tracking-[0.14em] font-semibold text-center leading-relaxed px-2 ${
+                            className={`text-[11px] tracking-[0.04em] text-center leading-relaxed ${
                                 /fail|denied|invalid|register|connect|closed|error|network|email/i.test(status)
                                     ? 'text-amber-300/90'
                                     : 'text-white/70'
@@ -169,36 +219,38 @@ export const Scanner: React.FC<ScannerProps> = ({
                             {status}
                         </p>
                     ) : (
-                        <p className="text-secondary text-[10px] uppercase tracking-[0.2em] font-light text-center opacity-80">
+                        <p className="text-[11px] text-white/50 text-center leading-relaxed">
                             {busy
-                                ? 'Hang tight — check-in can take a few seconds (mint may follow).'
+                                ? 'Hang tight — check-in can take a few seconds.'
                                 : needEmail
                                   ? 'Use the same email you registered with for this event.'
                                   : manualMode
-                                    ? 'Verification codes are 8-character alphanumeric strings issued by event organizers.'
-                                    : 'Position the verification code within the optical focus frame to authenticate.'}
+                                    ? 'Verification codes are 8-character strings issued by the organizer.'
+                                    : 'Keep the verification code inside the frame.'}
                         </p>
                     )}
 
-                    <div className="w-full flex flex-col items-center gap-4">
+                    <div className="pt-1">
+                        <ConnectStellarButton onConnected={onWalletConnected} />
+                    </div>
+
+                    <div className="flex flex-col items-stretch gap-3 pt-1">
                         <button
                             type="button"
                             disabled={busy}
                             onClick={() => setManualMode(!manualMode)}
-                            className="text-[10px] font-bold tracking-[0.3em] uppercase border-b border-white/20 pb-1 hover:border-white transition-all opacity-40 hover:opacity-100 disabled:opacity-20"
+                            className="w-full min-h-[48px] border border-white/15 text-[11px] font-bold tracking-[0.14em] uppercase text-white/80 hover:bg-white/5 disabled:opacity-30"
                         >
-                            {manualMode ? 'Switch to Optical Scan' : 'Enter Code Manually'}
+                            {manualMode ? 'Switch to optical scan' : 'Enter code manually'}
                         </button>
 
                         <button
                             type="button"
                             onClick={onClose}
                             disabled={busy}
-                            className="w-full py-4 border border-white/5 hover:bg-white/5 transition-all mt-4 disabled:opacity-40"
+                            className="w-full min-h-[48px] border border-white/10 text-[11px] tracking-[0.16em] uppercase font-bold text-white/45 hover:bg-white/5 disabled:opacity-40"
                         >
-                            <span className="text-[10px] tracking-[0.4em] uppercase font-bold text-white/40">
-                                Cancel Session
-                            </span>
+                            Cancel session
                         </button>
                     </div>
                 </div>

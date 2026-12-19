@@ -43,6 +43,7 @@ export async function ensureStellarWalletsKit(): Promise<KitModule> {
     const g = kitSlot();
     if (!g.__gateStellarKit) {
         g.__gateStellarKit = (async () => {
+            await import('@/lib/suppress-lit-dev-mode');
             const kit = await import('@creit.tech/stellar-wallets-kit');
             const { defaultModules } = await import('@creit.tech/stellar-wallets-kit/modules/utils');
             const testnet = clientStellarNetwork() === 'testnet';
@@ -50,8 +51,11 @@ export async function ensureStellarWalletsKit(): Promise<KitModule> {
             const modules = [...defaultModules()];
             if (projectId) {
                 if (!g.__gateWalletConnectModule) {
+                    const litHost = window as Window & { litIssuedWarnings?: Set<string> };
+                    litHost.litIssuedWarnings ??= new Set();
+                    litHost.litIssuedWarnings.add('dev-mode');
                     const { createGateWalletConnectModule } = await import('@/lib/gate-wallet-connect');
-                    g.__gateWalletConnectModule = await createGateWalletConnectModule({
+                    const created = createGateWalletConnectModule({
                         projectId,
                         metadata: {
                             name: 'GATE PROTOCOL',
@@ -61,8 +65,21 @@ export async function ensureStellarWalletsKit(): Promise<KitModule> {
                         },
                         allowedChains: [testnet ? 'stellar:testnet' : 'stellar:pubnet'],
                     });
+                    g.__gateWalletConnectModule = await Promise.race([
+                        created,
+                        new Promise<null>((resolve) => {
+                            window.setTimeout(() => resolve(null), 2500);
+                        }),
+                    ]);
+                    if (!g.__gateWalletConnectModule) {
+                        void created.then((mod) => {
+                            g.__gateWalletConnectModule = mod;
+                        }).catch(() => undefined);
+                    }
                 }
-                modules.push(g.__gateWalletConnectModule as (typeof modules)[number]);
+                if (g.__gateWalletConnectModule) {
+                    modules.push(g.__gateWalletConnectModule as (typeof modules)[number]);
+                }
             }
             kit.StellarWalletsKit.init({
                 modules,

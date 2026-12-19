@@ -67,7 +67,13 @@ export function ConnectWalletButton({
             })
                 .then((res) => res.json())
                 .catch(() => ({}));
-            const saved = await fetch('/api/profile/attendee', {
+            const locked = typeof profile.wallet === 'string' ? profile.wallet.trim().toUpperCase() : '';
+            if (locked && locked !== r.address.toUpperCase()) {
+                await disconnectFreighter();
+                setError('This email is locked to another wallet. Enter the code sent to that email to change it.');
+                return;
+            }
+            const savedRes = await fetch('/api/profile/attendee', {
                 method: 'POST',
                 credentials: 'include',
                 headers: { 'Content-Type': 'application/json' },
@@ -76,10 +82,11 @@ export function ConnectWalletButton({
                     name: profile.name || session.email.split('@')[0],
                     wallet: r.address,
                 }),
-            }).then((res) => res.json());
-            if (saved.error) {
+            });
+            const saved = await savedRes.json().catch(() => ({}));
+            if (!savedRes.ok || saved.error) {
                 await disconnectFreighter();
-                setError(saved.error);
+                setError(saved.error || 'Could not lock this wallet to your email.');
                 return;
             }
         }

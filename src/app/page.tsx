@@ -2468,8 +2468,7 @@ function HomeContent() {
                 />
               </span>
             </button>
-            {/* Desktop / tablet: wallet in header. Mobile: inside the menu below. */}
-            <div className="hidden md:block scale-90 lg:scale-100 origin-right">
+            <div className="scale-90 lg:scale-100 origin-right">
               <ConnectWalletButton
                 compact
                 onStellarConnected={(addr) => setStellarAddress(addr)}
@@ -2722,33 +2721,27 @@ function HomeContent() {
       {/* Scanner */}
       <AnimatePresence>
         {showScanner && (
-          <div className="fixed inset-0 z-[300]">
-            <div className="absolute top-4 right-4 z-[310] w-[min(16rem,calc(100vw-2rem))] pointer-events-auto">
-              <ConnectStellarButton
-                onConnected={() =>
-                  setScannerStatus('Stellar wallet connected — authenticate to mint on Soroban.')
-                }
-              />
-            </div>
-            <Scanner
-              onScan={handleScan}
-              onClose={() => {
-                if (scanning) return;
-                setScannerStatus(null);
-                setShowScanner(false);
-                if (searchParams.get('scan') === '1') {
-                  const next = new URLSearchParams(searchParams.toString());
-                  next.delete('scan');
-                  const q = next.toString();
-                  router.replace(q ? `${pathname}?${q}` : pathname || '/', { scroll: false });
-                }
-              }}
-              busy={scanning}
-              status={scannerStatus}
-              needEmail={!address || selectedEvent?.isBlockchain === false}
-              initialEmail={eventRegProfile?.email ?? ''}
-            />
-          </div>
+          <Scanner
+            onScan={handleScan}
+            onClose={() => {
+              if (scanning) return;
+              setScannerStatus(null);
+              setShowScanner(false);
+              if (searchParams.get('scan') === '1') {
+                const next = new URLSearchParams(searchParams.toString());
+                next.delete('scan');
+                const q = next.toString();
+                router.replace(q ? `${pathname}?${q}` : pathname || '/', { scroll: false });
+              }
+            }}
+            busy={scanning}
+            status={scannerStatus}
+            needEmail={!address || selectedEvent?.isBlockchain === false}
+            initialEmail={eventRegProfile?.email ?? ''}
+            onWalletConnected={() =>
+              setScannerStatus('Stellar wallet connected — authenticate to mint on Soroban.')
+            }
+          />
         )}
       </AnimatePresence>
 

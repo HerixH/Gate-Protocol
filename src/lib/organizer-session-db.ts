@@ -45,7 +45,8 @@ export async function dbStoreEmailOtp(email: string): Promise<{ code: string } |
 
 export async function dbVerifyEmailOtp(
     email: string,
-    code: string
+    code: string,
+    opts?: { consume?: boolean }
 ): Promise<{ ok: true } | { ok: false; error: string }> {
     if (!isSupabaseConfigured) return { ok: false, error: 'Database not configured.' };
     const { data, error } = await getSupabase()
@@ -69,8 +70,15 @@ export async function dbVerifyEmailOtp(
             .eq('email', email);
         return { ok: false, error: 'Invalid code.' };
     }
-    await getSupabase().from('organizer_otps').delete().eq('email', email);
+    if (opts?.consume !== false) {
+        await getSupabase().from('organizer_otps').delete().eq('email', email);
+    }
     return { ok: true };
+}
+
+export async function dbConsumeEmailOtp(email: string): Promise<void> {
+    if (!isSupabaseConfigured) return;
+    await getSupabase().from('organizer_otps').delete().eq('email', email);
 }
 
 export async function dbStoreWalletChallenge(

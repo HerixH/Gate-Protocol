@@ -1,3 +1,4 @@
+import './suppress-lit-dev-mode';
 import { createAppKit } from '@reown/appkit/core';
 import { mainnet } from '@reown/appkit/networks';
 import { SignClient } from '@walletconnect/sign-client';

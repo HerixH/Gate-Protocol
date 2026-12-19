@@ -438,7 +438,7 @@ function OrganizerDashboardInner() {
                     </Link>
                     <span className="text-[8px] tracking-[0.2em] uppercase text-blue-300/90 font-bold">Your events</span>
                 </nav>
-                <div className="hidden sm:block shrink-0">
+                <div className="shrink-0">
                     <ConnectWalletButton
                         compact
                         onStellarConnected={(addr) => {
