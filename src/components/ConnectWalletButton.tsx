@@ -63,7 +63,7 @@ export function ConnectWalletButton({
         try {
             const sessionRes = await fetch('/api/attendee/session', { credentials: 'include', cache: 'no-store' });
             const session = await readApiJson<{ authenticated?: boolean; email?: string | null }>(sessionRes).catch(
-                () => ({})
+                (): { authenticated?: boolean; email?: string | null } => ({})
             );
             if (session?.authenticated && session.email) {
                 const profile = await readApiJson<{
@@ -74,7 +74,7 @@ export function ConnectWalletButton({
                         credentials: 'include',
                         cache: 'no-store',
                     })
-                ).catch(() => ({}));
+                ).catch((): { wallet?: string | null; name?: string | null } => ({}));
                 const locked = typeof profile.wallet === 'string' ? profile.wallet.trim().toUpperCase() : '';
                 if (locked && locked !== r.address.toUpperCase()) {
                     await disconnectFreighter();
@@ -93,7 +93,7 @@ export function ConnectWalletButton({
                         wallet: r.address,
                     }),
                 });
-                const saved = await readApiJson<{ error?: string }>(savedRes).catch(() => ({}));
+                const saved = await readApiJson<{ error?: string }>(savedRes).catch((): { error?: string } => ({}));
                 if (!savedRes.ok || saved.error) {
                     const lockError =
                         typeof saved.error === 'string' &&

@@ -91,7 +91,7 @@ export default function MinePage() {
         try {
             const sessionRes = await fetch('/api/attendee/session', { credentials: 'include', cache: 'no-store' });
             const session = await readApiJson<{ authenticated?: boolean; email?: string | null }>(sessionRes).catch(
-                () => ({})
+                (): { authenticated?: boolean; email?: string | null } => ({})
             );
             if (!sessionRes.ok || !session.authenticated || !session.email) {
                 setEmail(resolved);
@@ -110,7 +110,7 @@ export default function MinePage() {
                     credentials: 'include',
                     cache: 'no-store',
                 })
-            ).catch(() => ({}));
+            ).catch((): { wallet?: string | null; name?: string | null } => ({}));
             if (typeof profile.wallet === 'string' && profile.wallet.trim()) {
                 setLockedWallet(profile.wallet.trim().toUpperCase());
             }
@@ -130,7 +130,9 @@ export default function MinePage() {
                         wallet: connected,
                     }),
                 });
-                const bound = await readApiJson<{ error?: string; wallet?: string | null }>(boundRes).catch(() => ({}));
+                const bound = await readApiJson<{ error?: string; wallet?: string | null }>(boundRes).catch(
+                    (): { error?: string; wallet?: string | null } => ({})
+                );
                 if (!boundRes.ok || bound.error) {
                     if (bound.error) setError(bound.error);
                 } else if (bound.wallet) {
@@ -152,7 +154,7 @@ export default function MinePage() {
             setThreads(chats.threads || []);
             const notes = await readApiJson<{ notifications?: typeof updates; unread?: number }>(
                 await fetch('/api/notifications', { credentials: 'include', cache: 'no-store' })
-            ).catch(() => ({}));
+            ).catch((): { notifications?: typeof updates; unread?: number } => ({}));
             setUpdates(Array.isArray(notes.notifications) ? notes.notifications : []);
             if ((notes.unread || 0) > 0) {
                 void fetch('/api/notifications', { method: 'PATCH', credentials: 'include' });
@@ -195,7 +197,7 @@ export default function MinePage() {
             body: JSON.stringify({ kind, email, name, eventId }),
         });
         const data = await readApiJson<{ error?: string; thread?: { id: string } }>(res);
-        if (!res.ok) {
+        if (!res.ok || !data.thread?.id) {
             setError(data.error || 'Could not open chat.');
             return;
         }
@@ -313,7 +315,7 @@ export default function MinePage() {
                                                     });
                                                     const verified = await readApiJson<{ error?: string; wallet?: string | null }>(
                                                         verifiedRes
-                                                    ).catch(() => ({}));
+                                                    ).catch((): { error?: string; wallet?: string | null } => ({}));
                                                     if (!verifiedRes.ok || verified.error) {
                                                         throw new Error(verified.error || 'Could not change this wallet.');
                                                     }

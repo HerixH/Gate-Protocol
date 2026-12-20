@@ -460,7 +460,12 @@ function HomeContent() {
         email?: string | null;
         name?: string | null;
         wallet?: string | null;
-      }>(res).catch(() => ({}));
+      }>(res).catch((): {
+        error?: string;
+        email?: string | null;
+        name?: string | null;
+        wallet?: string | null;
+      } => ({}));
       if (!res.ok) {
         setTicketClaim((prev) =>
           prev
@@ -1037,7 +1042,10 @@ function HomeContent() {
       const gatePreview = await readApiJson<{
         security?: { severity?: string; message?: string };
         error?: string;
-      }>(gateRes).catch(() => ({}));
+      }>(gateRes).catch((): {
+        security?: { severity?: string; message?: string };
+        error?: string;
+      } => ({}));
       if (!gateRes.ok || gatePreview?.security?.severity === 'block') {
         const msg =
           gatePreview?.security?.message ||
@@ -1059,12 +1067,14 @@ function HomeContent() {
         alreadyVerified?: boolean;
         paymentTxHash?: string | null;
         mint?: {
-          ok?: boolean;
+          ok: boolean;
+          chain?: string;
           status?: string;
-          txHash?: string | null;
-          tokenId?: string | null;
-          explorerUrl?: string | null;
-          error?: string | null;
+          txHash?: string;
+          tokenId?: string;
+          explorerUrl?: string;
+          baseExplorerUrl?: string;
+          error?: string;
         } | null;
       }>(res);
       if (result.success) {
