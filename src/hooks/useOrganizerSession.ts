@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { organizerManagedQueryString } from '@/lib/event-organizer';
+import { readApiJson } from '@/lib/read-api-json';
 
 const ORG_SESSION_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -83,7 +84,10 @@ export function useOrganizerSession(walletAddress?: string) {
             credentials: 'include',
             body: JSON.stringify({ email: em }),
         });
-        const data = await res.json();
+        const data = await readApiJson<{ error?: string; message?: string; devCode?: string }>(res).catch(() => null);
+        if (!data) {
+            return { ok: false as const, error: 'The server sent an empty reply. Try again.' };
+        }
         if (!res.ok) {
             return { ok: false as const, error: typeof data?.error === 'string' ? data.error : 'Could not send code.' };
         }
@@ -104,7 +108,10 @@ export function useOrganizerSession(walletAddress?: string) {
                 credentials: 'include',
                 body: JSON.stringify({ email: em, code: code.trim() }),
             });
-            const data = await res.json();
+            const data = await readApiJson<{ error?: string }>(res).catch(() => null);
+            if (!data) {
+                return { ok: false as const, error: 'The server sent an empty reply. Try again.' };
+            }
             if (!res.ok) {
                 return { ok: false as const, error: typeof data?.error === 'string' ? data.error : 'Invalid code.' };
             }

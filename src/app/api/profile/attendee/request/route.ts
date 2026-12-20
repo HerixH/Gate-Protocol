@@ -6,6 +6,15 @@ import { normalizeProfileEmail, requestProfileOtp } from '@/lib/attendee-profile
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
+  try {
+    return await requestAttendeeEmailCode(request);
+  } catch (error) {
+    console.error('POST /api/profile/attendee/request', error);
+    return NextResponse.json({ error: 'Could not send the verification email. Try again.' }, { status: 500 });
+  }
+}
+
+async function requestAttendeeEmailCode(request: Request) {
     if (!attendeeTicketAuthConfigured()) {
         return NextResponse.json(
             { error: 'Email verify is not configured. Set ORGANIZER_SESSION_SECRET and Supabase.' },

@@ -15,6 +15,15 @@ import { organizerDbAvailable } from '@/lib/organizer-session-db';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
+  try {
+    return await verifyOrganizerEmail(request);
+  } catch (error) {
+    console.error('POST /api/organizer/auth/email/verify', error);
+    return NextResponse.json({ error: 'Could not verify that code. Try again.' }, { status: 500 });
+  }
+}
+
+async function verifyOrganizerEmail(request: Request) {
     if (!organizerAuthConfigured()) {
         return NextResponse.json({ error: 'Organizer auth is not configured.' }, { status: 503 });
     }

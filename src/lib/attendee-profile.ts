@@ -27,7 +27,7 @@ export function profileOtpKey(email: string): string {
 }
 
 function missingTable(message: string) {
-    return /attendee_profiles/i.test(message) || /schema cache/i.test(message);
+    return /could not find the table/i.test(message) || /schema cache/i.test(message) || /relation .*attendee_profiles.* does not exist/i.test(message);
 }
 
 const FILE_STORE = path.join(process.cwd(), 'data', 'attendee-profiles.json');
@@ -42,8 +42,13 @@ function readFileProfiles(): AttendeeProfile[] {
 }
 
 function writeFileProfiles(profiles: AttendeeProfile[]) {
-    fs.mkdirSync(path.dirname(FILE_STORE), { recursive: true });
-    fs.writeFileSync(FILE_STORE, JSON.stringify({ profiles }, null, 2));
+    try {
+        fs.mkdirSync(path.dirname(FILE_STORE), { recursive: true });
+        fs.writeFileSync(FILE_STORE, JSON.stringify({ profiles }, null, 2));
+    } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        console.warn('[attendee-profile] local file store unavailable:', message);
+    }
 }
 
 function fromFile(lookup: { wallet?: string | null; email?: string | null }): AttendeeProfile | null {

@@ -16,6 +16,15 @@ export const dynamic = 'force-dynamic';
  * Verify email OTP and unlock the attendee’s existing ticket for this event.
  */
 export async function POST(request: Request) {
+  try {
+    return await verifyTicketClaim(request);
+  } catch (error) {
+    console.error('POST /api/register/claim/verify', error);
+    return NextResponse.json({ error: 'Could not verify that code. Try again.' }, { status: 500 });
+  }
+}
+
+async function verifyTicketClaim(request: Request) {
     if (!attendeeTicketAuthConfigured()) {
         return NextResponse.json(
             { error: 'Ticket email verify is not configured.' },

@@ -14,6 +14,15 @@ import {
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
+  try {
+    return await verifyAttendeeEmail(request);
+  } catch (error) {
+    console.error('POST /api/profile/attendee/verify', error);
+    return NextResponse.json({ error: 'Could not verify that email. Try again.' }, { status: 500 });
+  }
+}
+
+async function verifyAttendeeEmail(request: Request) {
     if (!attendeeTicketAuthConfigured()) {
         return NextResponse.json({ error: 'Email verify is not configured.' }, { status: 503 });
     }

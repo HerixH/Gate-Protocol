@@ -25,6 +25,7 @@ import { BrandMark } from '@/components/BrandMark';
 import { connectFreighter } from '@/lib/stellar-freighter-pay';
 import { publicMintPendingCopy } from '@/lib/mint-copy';
 import { readStellarAddress, STELLAR_SESSION_EVENT } from '@/lib/stellar-session';
+import { readApiJson } from '@/lib/read-api-json';
 import {
   isEventOrganizer,
   formatOrganizerShort,
@@ -454,7 +455,12 @@ function HomeContent() {
           code,
         }),
       });
-      const data = await res.json().catch(() => ({}));
+      const data = await readApiJson<{
+        error?: string;
+        email?: string | null;
+        name?: string | null;
+        wallet?: string | null;
+      }>(res).catch(() => ({}));
       if (!res.ok) {
         setTicketClaim((prev) =>
           prev
@@ -1028,7 +1034,10 @@ function HomeContent() {
           eventId: ev?.id,
         }),
       });
-      const gatePreview = await gateRes.json().catch(() => ({}));
+      const gatePreview = await readApiJson<{
+        security?: { severity?: string; message?: string };
+        error?: string;
+      }>(gateRes).catch(() => ({}));
       if (!gateRes.ok || gatePreview?.security?.severity === 'block') {
         const msg =
           gatePreview?.security?.message ||
@@ -1043,7 +1052,21 @@ function HomeContent() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
-      const result = await res.json();
+      const result = await readApiJson<{
+        success?: boolean;
+        message?: string;
+        error?: string;
+        alreadyVerified?: boolean;
+        paymentTxHash?: string | null;
+        mint?: {
+          ok?: boolean;
+          status?: string;
+          txHash?: string | null;
+          tokenId?: string | null;
+          explorerUrl?: string | null;
+          error?: string | null;
+        } | null;
+      }>(res);
       if (result.success) {
         setIsUserVerified(true);
         setScannerStatus(null);
@@ -1102,8 +1125,11 @@ function HomeContent() {
         setScannerStatus(msg);
         showWalletToast(msg);
       }
-    } catch {
-      const msg = 'Network error during verification. Please try again.';
+    } catch (e) {
+      const msg =
+        e instanceof Error && e.message.startsWith('The server sent')
+          ? e.message
+          : 'Network error during verification. Please try again.';
       setScannerStatus(msg);
       showWalletToast(msg);
     } finally {

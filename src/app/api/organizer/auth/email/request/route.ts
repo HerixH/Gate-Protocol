@@ -12,6 +12,15 @@ import { organizerDbAvailable } from '@/lib/organizer-session-db';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
+  try {
+    return await requestOrganizerEmailCode(request);
+  } catch (error) {
+    console.error('POST /api/organizer/auth/email/request', error);
+    return NextResponse.json({ error: 'Could not send the sign-in email. Try again.' }, { status: 500 });
+  }
+}
+
+async function requestOrganizerEmailCode(request: Request) {
     if (!organizerAuthConfigured()) {
         return NextResponse.json(
             {

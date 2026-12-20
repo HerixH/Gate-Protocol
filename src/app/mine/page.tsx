@@ -6,6 +6,7 @@ import { BrandMark } from '@/components/BrandMark';
 import { PageFooter } from '@/components/PageFooter';
 import { GateLoader } from '@/components/GateLoader';
 import { ConnectWalletButton } from '@/components/ConnectWalletButton';
+import { readApiJson } from '@/lib/read-api-json';
 import { readStellarAddress } from '@/lib/stellar-session';
 
 type AttendeeEvent = {
@@ -89,7 +90,9 @@ export default function MinePage() {
         setName(nextName || saved.name || '');
         try {
             const sessionRes = await fetch('/api/attendee/session', { credentials: 'include', cache: 'no-store' });
-            const session = await sessionRes.json().catch(() => ({}));
+            const session = await readApiJson<{ authenticated?: boolean; email?: string | null }>(sessionRes).catch(
+                () => ({})
+            );
             if (!sessionRes.ok || !session.authenticated || !session.email) {
                 setEmail(resolved);
                 setNeedsVerify(true);
@@ -99,12 +102,15 @@ export default function MinePage() {
             }
             setNeedsVerify(false);
             setEmail(session.email);
-            const profile = await fetch(`/api/profile/attendee?email=${encodeURIComponent(session.email)}`, {
-                credentials: 'include',
-                cache: 'no-store',
-            })
-                .then((res) => res.json())
-                .catch(() => ({}));
+            const profile = await readApiJson<{
+                wallet?: string | null;
+                name?: string | null;
+            }>(
+                await fetch(`/api/profile/attendee?email=${encodeURIComponent(session.email)}`, {
+                    credentials: 'include',
+                    cache: 'no-store',
+                })
+            ).catch(() => ({}));
             if (typeof profile.wallet === 'string' && profile.wallet.trim()) {
                 setLockedWallet(profile.wallet.trim().toUpperCase());
             }
@@ -124,7 +130,7 @@ export default function MinePage() {
                         wallet: connected,
                     }),
                 });
-                const bound = await boundRes.json().catch(() => ({}));
+                const bound = await readApiJson<{ error?: string; wallet?: string | null }>(boundRes).catch(() => ({}));
                 if (!boundRes.ok || bound.error) {
                     if (bound.error) setError(bound.error);
                 } else if (bound.wallet) {
@@ -134,15 +140,19 @@ export default function MinePage() {
                 setError('This email is locked to another wallet. Enter the code sent to that email to change it.');
             }
             const mineRes = await fetch('/api/attendee/events', { credentials: 'include', cache: 'no-store' });
-            const mine = await mineRes.json().catch(() => ({}));
+            const mine = await readApiJson<{ error?: string; events?: AttendeeEvent[] }>(mineRes);
             if (!mineRes.ok || mine.error) {
                 throw new Error(mine.error || 'Could not load your events.');
             }
             setEvents(mine.events || []);
-            const chats = await fetch('/api/chat/threads', { credentials: 'include', cache: 'no-store' }).then((r) => r.json());
+            const chats = await readApiJson<{ error?: string; threads?: Thread[] }>(
+                await fetch('/api/chat/threads', { credentials: 'include', cache: 'no-store' })
+            );
             if (chats.error) setError(chats.error);
             setThreads(chats.threads || []);
-            const notes = await fetch('/api/notifications', { credentials: 'include', cache: 'no-store' }).then((r) => r.json()).catch(() => ({}));
+            const notes = await readApiJson<{ notifications?: typeof updates; unread?: number }>(
+                await fetch('/api/notifications', { credentials: 'include', cache: 'no-store' })
+            ).catch(() => ({}));
             setUpdates(Array.isArray(notes.notifications) ? notes.notifications : []);
             if ((notes.unread || 0) > 0) {
                 void fetch('/api/notifications', { method: 'PATCH', credentials: 'include' });
@@ -167,8 +177,8 @@ export default function MinePage() {
         setWallet(address);
         if (!address) return;
         void fetch(`/api/profile/attendee?wallet=${encodeURIComponent(address)}`, { cache: 'no-store' })
-            .then((res) => res.json())
-            .then((profile: { found?: boolean; name?: string | null; email?: string | null }) => {
+            .then((res) => readApiJson<{ found?: boolean; name?: string | null; email?: string | null }>(res))
+            .then((profile) => {
                 if (!profile.found) return;
                 if (profile.name) setName(profile.name);
                 if (profile.email) setEmail((current) => current || profile.email || '');
@@ -184,7 +194,7 @@ export default function MinePage() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ kind, email, name, eventId }),
         });
-        const data = await res.json();
+        const data = await readApiJson<{ error?: string; thread?: { id: string } }>(res);
         if (!res.ok) {
             setError(data.error || 'Could not open chat.');
             return;
@@ -273,11 +283,17 @@ export default function MinePage() {
                                             void (async () => {
                                                 try {
                                                     if (!walletOtpSent) {
-                                                        const sent = await fetch('/api/profile/attendee/request', {
-                                                            method: 'POST',
-                                                            headers: { 'Content-Type': 'application/json' },
-                                                            body: JSON.stringify({ email }),
-                                                        }).then((r) => r.json());
+                                                        const sent = await readApiJson<{
+                                                            error?: string;
+                                                            message?: string;
+                                                            devCode?: string;
+                                                        }>(
+                                                            await fetch('/api/profile/attendee/request', {
+                                                                method: 'POST',
+                                                                headers: { 'Content-Type': 'application/json' },
+                                                                body: JSON.stringify({ email }),
+                                                            })
+                                                        );
                                                         if (sent.error) throw new Error(sent.error);
                                                         setWalletOtpSent(true);
                                                         setWalletHint(sent.message || 'Check your email for a 6-digit code.');
@@ -295,7 +311,9 @@ export default function MinePage() {
                                                             code: walletOtp.trim(),
                                                         }),
                                                     });
-                                                    const verified = await verifiedRes.json().catch(() => ({}));
+                                                    const verified = await readApiJson<{ error?: string; wallet?: string | null }>(
+                                                        verifiedRes
+                                                    ).catch(() => ({}));
                                                     if (!verifiedRes.ok || verified.error) {
                                                         throw new Error(verified.error || 'Could not change this wallet.');
                                                     }
@@ -386,27 +404,35 @@ export default function MinePage() {
                                 void (async () => {
                                     try {
                                         if (!otpSent) {
-                                            const sent = await fetch('/api/profile/attendee/request', {
-                                                method: 'POST',
-                                                headers: { 'Content-Type': 'application/json' },
-                                                body: JSON.stringify({ email: mail }),
-                                            }).then((r) => r.json());
+                                            const sent = await readApiJson<{
+                                                error?: string;
+                                                message?: string;
+                                                devCode?: string;
+                                            }>(
+                                                await fetch('/api/profile/attendee/request', {
+                                                    method: 'POST',
+                                                    headers: { 'Content-Type': 'application/json' },
+                                                    body: JSON.stringify({ email: mail }),
+                                                })
+                                            );
                                             if (sent.error) throw new Error(sent.error);
                                             setOtpSent(true);
                                             setHint(sent.message || 'Check your email for a 6-digit code.');
                                             if (sent.devCode) setOtp(sent.devCode);
                                             return;
                                         }
-                                        const verified = await fetch('/api/profile/attendee/verify', {
-                                            method: 'POST',
-                                            credentials: 'include',
-                                            headers: { 'Content-Type': 'application/json' },
-                                            body: JSON.stringify({
-                                                email: mail,
-                                                name: name || mail.split('@')[0],
-                                                code: otp.trim(),
-                                            }),
-                                        }).then((r) => r.json());
+                                        const verified = await readApiJson<{ error?: string; wallet?: string | null }>(
+                                            await fetch('/api/profile/attendee/verify', {
+                                                method: 'POST',
+                                                credentials: 'include',
+                                                headers: { 'Content-Type': 'application/json' },
+                                                body: JSON.stringify({
+                                                    email: mail,
+                                                    name: name || mail.split('@')[0],
+                                                    code: otp.trim(),
+                                                }),
+                                            })
+                                        );
                                         if (verified.error) throw new Error(verified.error);
                                         const connected = readStellarAddress();
                                         const locked =

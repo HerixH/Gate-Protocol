@@ -5,16 +5,21 @@ import { listEventNotifications, markEventNotificationsRead } from '@/lib/event-
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-    const email = await getAttendeeSessionEmail();
-    if (!email) {
-        return NextResponse.json({ authenticated: false, notifications: [], unread: 0 });
+    try {
+        const email = await getAttendeeSessionEmail();
+        if (!email) {
+            return NextResponse.json({ authenticated: false, notifications: [], unread: 0 });
+        }
+        const notifications = await listEventNotifications(email);
+        return NextResponse.json({
+            authenticated: true,
+            notifications,
+            unread: notifications.filter((row) => !row.readAt).length,
+        });
+    } catch (error) {
+        console.error('GET /api/notifications', error);
+        return NextResponse.json({ error: 'Could not load notifications.' }, { status: 500 });
     }
-    const notifications = await listEventNotifications(email);
-    return NextResponse.json({
-        authenticated: true,
-        notifications,
-        unread: notifications.filter((row) => !row.readAt).length,
-    });
 }
 
 export async function PATCH() {

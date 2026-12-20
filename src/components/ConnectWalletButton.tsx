@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { connectFreighter, disconnectFreighter, freighterAvailable } from '@/lib/stellar-freighter-pay';
 import { readStellarAddress, STELLAR_SESSION_EVENT } from '@/lib/stellar-session';
 import { isLikelyMobileDevice } from '@/lib/stellar-walletconnect';
+import { readApiJson } from '@/lib/read-api-json';
 
 function shortAddr(addr: string) {
     if (addr.length < 12) return addr;
@@ -29,10 +30,11 @@ export function ConnectWalletButton({
     const router = useRouter();
     const pathname = usePathname();
     const [stellar, setStellar] = useState<string | null>(null);
-    const [busy, setBusy] = useState(false);
+    const [pending, setPending] = useState<'connect' | 'disconnect' | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [mobileHint, setMobileHint] = useState(false);
     const onProfile = pathname === '/mine';
+    const busy = pending !== null;
 
     useEffect(() => {
         const sync = () => setStellar(readStellarAddress());
@@ -49,63 +51,77 @@ export function ConnectWalletButton({
     }, []);
 
     const connectStellar = async () => {
-        setBusy(true);
+        setPending('connect');
         setError(null);
         const r = await connectFreighter();
         if (!r.ok) {
-            setBusy(false);
+            setPending(null);
             setError(r.error);
             return;
         }
         setStellar(r.address);
-        const session = await fetch('/api/attendee/session', { credentials: 'include', cache: 'no-store' })
-            .then((res) => res.json())
-            .catch(() => ({}));
-        if (session?.authenticated && session.email) {
-            const profile = await fetch(`/api/profile/attendee?email=${encodeURIComponent(session.email)}`, {
-                credentials: 'include',
-                cache: 'no-store',
-            })
-                .then((res) => res.json())
-                .catch(() => ({}));
-            const locked = typeof profile.wallet === 'string' ? profile.wallet.trim().toUpperCase() : '';
-            if (locked && locked !== r.address.toUpperCase()) {
-                await disconnectFreighter();
-                setStellar(null);
-                setBusy(false);
-                setError('This email is locked to another wallet. Enter the code sent to that email to change it.');
-                return;
+        try {
+            const sessionRes = await fetch('/api/attendee/session', { credentials: 'include', cache: 'no-store' });
+            const session = await readApiJson<{ authenticated?: boolean; email?: string | null }>(sessionRes).catch(
+                () => ({})
+            );
+            if (session?.authenticated && session.email) {
+                const profile = await readApiJson<{
+                    wallet?: string | null;
+                    name?: string | null;
+                }>(
+                    await fetch(`/api/profile/attendee?email=${encodeURIComponent(session.email)}`, {
+                        credentials: 'include',
+                        cache: 'no-store',
+                    })
+                ).catch(() => ({}));
+                const locked = typeof profile.wallet === 'string' ? profile.wallet.trim().toUpperCase() : '';
+                if (locked && locked !== r.address.toUpperCase()) {
+                    await disconnectFreighter();
+                    setStellar(null);
+                    setPending(null);
+                    setError('This email is locked to another wallet. Enter the code sent to that email to change it.');
+                    return;
+                }
+                const savedRes = await fetch('/api/profile/attendee', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        email: session.email,
+                        name: profile.name || session.email.split('@')[0],
+                        wallet: r.address,
+                    }),
+                });
+                const saved = await readApiJson<{ error?: string }>(savedRes).catch(() => ({}));
+                if (!savedRes.ok || saved.error) {
+                    const lockError =
+                        typeof saved.error === 'string' &&
+                        /locked to another wallet|locked to a different wallet/i.test(saved.error);
+                    if (lockError) {
+                        await disconnectFreighter();
+                        setStellar(null);
+                        setPending(null);
+                        setError(saved.error || 'This email is locked to another wallet.');
+                        return;
+                    }
+                    setError(saved.error || 'Wallet connected. Could not save it to your email yet.');
+                }
             }
-            const savedRes = await fetch('/api/profile/attendee', {
-                method: 'POST',
-                credentials: 'include',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    email: session.email,
-                    name: profile.name || session.email.split('@')[0],
-                    wallet: r.address,
-                }),
-            });
-            const saved = await savedRes.json().catch(() => ({}));
-            if (!savedRes.ok || saved.error) {
-                await disconnectFreighter();
-                setStellar(null);
-                setBusy(false);
-                setError(saved.error || 'Could not lock this wallet to your email.');
-                return;
-            }
+        } catch {
+            setError('Wallet connected. Could not save it to your email yet.');
         }
-        setBusy(false);
+        setPending(null);
         onStellarConnected?.(r.address);
         if (!onProfile) router.push('/mine');
     };
 
     const onDisconnect = async () => {
-        setBusy(true);
+        setPending('disconnect');
         setError(null);
         await disconnectFreighter();
         setStellar(null);
-        setBusy(false);
+        setPending(null);
     };
 
     const openProfile = () => {
@@ -137,8 +153,17 @@ export function ConnectWalletButton({
                     title={onProfile ? 'Disconnect wallet' : 'View profile'}
                     className={disconnectClass}
                 >
-                    {busy ? 'Disconnecting…' : `Stellar ${shortAddr(stellar)}`}
+                    {pending === 'disconnect'
+                        ? 'Disconnecting…'
+                        : pending === 'connect'
+                          ? 'Connecting…'
+                          : `Stellar ${shortAddr(stellar)}`}
                 </button>
+                {error ? (
+                    <p className={`text-[9px] text-amber-300/90 leading-snug ${fullWidth ? '' : 'text-right'}`}>
+                        {error}
+                    </p>
+                ) : null}
             </div>
         );
     }
@@ -151,7 +176,7 @@ export function ConnectWalletButton({
                 onClick={() => void connectStellar()}
                 className={btnClass}
             >
-                {busy ? 'Connecting…' : 'Connect Wallet'}
+                {pending === 'connect' ? 'Connecting…' : 'Connect Wallet'}
             </button>
             {mobileHint && !error && !compact ? (
                 <p

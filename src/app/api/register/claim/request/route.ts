@@ -14,6 +14,15 @@ export const dynamic = 'force-dynamic';
  * Already registered? Send a 6-digit email code so they can open their ticket.
  */
 export async function POST(request: Request) {
+  try {
+    return await requestTicketClaimCode(request);
+  } catch (error) {
+    console.error('POST /api/register/claim/request', error);
+    return NextResponse.json({ error: 'Could not send the verification email. Try again.' }, { status: 500 });
+  }
+}
+
+async function requestTicketClaimCode(request: Request) {
     if (!attendeeTicketAuthConfigured()) {
         return NextResponse.json(
             {
