@@ -35,43 +35,59 @@ const siteUrl =
   process.env.NEXT_PUBLIC_APP_URL ||
   "https://www.gateprotocol.xyz";
 
+const siteTitle = "Gate Protocol | Event tickets and attendance";
+const siteDescription =
+  "Create events, sell tickets, and check guests in with a QR code. Register with email or a Stellar wallet, and pay with Stellar or Mobile money.";
+const shareImage = {
+  url: "/share-card.png",
+  width: 1200,
+  height: 630,
+  alt: "Gate Protocol",
+};
+
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: "Gate Protocol | Event tickets and attendance",
-  description:
-    "Create events, sell tickets, and verify attendance with a QR code. Guests can register with email or a Stellar wallet, and pay with Stellar or Mobile money.",
+  title: siteTitle,
+  description: siteDescription,
+  applicationName: "Gate Protocol",
+  alternates: {
+    canonical: "/",
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },
+      { url: "/favicon.svg", type: "image/svg+xml" },
       { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
-      { url: "/logo.jpg", type: "image/jpeg" },
     ],
-    apple: [{ url: "/logo.jpg", sizes: "180x180", type: "image/jpeg" }],
+    apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
   },
   openGraph: {
-    title: "Gate Protocol | Event tickets and attendance",
-    description:
-      "Create events, sell tickets, and verify attendance with a QR code. Guests can register with email or a Stellar wallet, and pay with Stellar or Mobile money.",
+    title: siteTitle,
+    description: siteDescription,
     url: siteUrl,
     siteName: "Gate Protocol",
-    images: [
-      {
-        url: "/og.png",
-        width: 1200,
-        height: 630,
-        alt: "Gate Protocol",
-      },
-    ],
+    images: [shareImage],
     locale: "en_US",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Gate Protocol | Event tickets and attendance",
-    description:
-      "Create events, sell tickets, and verify attendance with a QR code. Guests can register with email or a Stellar wallet, and pay with Stellar or Mobile money.",
-    images: ["/og.png"],
+    title: siteTitle,
+    description: siteDescription,
+    images: [shareImage.url],
   },
+};
+
+const websiteJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "Gate Protocol",
+  url: siteUrl,
+  description: siteDescription,
 };
 
 export default function RootLayout({
@@ -84,6 +100,10 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${pressStart.variable} antialiased`}
       >
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
+        />
         <Providers>
           {children}
           <Suspense fallback={null}>

@@ -4112,9 +4112,22 @@ function HomeContent() {
   );
 }
 
+function HomeFallback() {
+  return (
+    <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center gap-4 px-6 text-center">
+      <BrandMark size={56} />
+      <h1 className="text-2xl font-black tracking-tight">Gate Protocol</h1>
+      <p className="max-w-md text-sm text-white/60">
+        Create events, sell tickets, and check guests in with a QR code.
+      </p>
+      <GateLoader label="Loading" />
+    </div>
+  );
+}
+
 export default function Home() {
   return (
-    <Suspense fallback={<GateLoader fullScreen label="Loading" />}>
+    <Suspense fallback={<HomeFallback />}>
       <HomeContent />
     </Suspense>
   );
